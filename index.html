@@ -5597,6 +5597,12 @@ const R={iff:()=>iffRender(),mcp:()=>mcpRender(),preset:()=>prRender(),offline:(
 function go(v,push=true){if(v==='chat'&&!P(cur))return;if(v==='chat')S.cfg.lastChat=cur;if(v==='settings'&&stack[stack.length-1]!=='settings')settingsPage='main';if(v!=='chat')$('#ucss').textContent='';if(v!=='offline'){const oe=document.getElementById('ofcss');if(oe)oe.textContent=''}
   $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));if(push)stack.push(v);R[v]()}
 function back(){if(stack[stack.length-1]==='cset'&&csetPage==='memory'){csetPage='main';rCset();return}if(stack[stack.length-1]==='settings'&&settingsPage!=='main'){settingsPage='main';rSettings();return}stack.pop();go(stack[stack.length-1]||'home',false)}
+function restoreChatInputFocus(){
+ const ta=$('#ta'),chat=$('#v-chat');if(!ta||!chat||!chat.classList.contains('on'))return;
+ const restore=()=>{if(!ta.isConnected)return;try{ta.focus({preventScroll:true})}catch(_){ta.focus()}try{const n=ta.value.length;ta.setSelectionRange(n,n)}catch(_){}};
+ requestAnimationFrame(restore);
+ setTimeout(()=>{if(document.activeElement!==ta)restore()},90);
+}
 document.addEventListener('click',e=>{
   const q=s=>e.target.closest(s);let x;
   const _path=e.composedPath?e.composedPath():[];const _in=sel=>q(sel)||_path.some(n=>n&&n.matches&&n.matches(sel));
@@ -5623,10 +5629,10 @@ document.addEventListener('click',e=>{
   else if(q('#cmn'))go('cset');
   else if(x=q('[data-si]'))jump(+x.dataset.si);
   else if(x=q('[data-stk]')){const id=x.dataset.stk;
-    if(mg){if(confirm('删除这个表情包？')){S.stickers=S.stickers.filter(s=>s.id!==id);save();rSP()}}else{sendStk(id);$('#sp').classList.remove('on')}}
+    if(mg){if(confirm('删除这个表情包？')){S.stickers=S.stickers.filter(s=>s.id!==id);save();rSP()}}else{sendStk(id);$('#sp').classList.remove('on');restoreChatInputFocus()}}
   else if(q('#stup'))addStk();
   else if(q('#stmg')){mg=!mg;rSP()}
-  else if(q('#smile')){if($('#sp').classList.toggle('on'))window.stickerQ='';rSP()}
+  else if(q('#smile')){const panel=$('#sp'),closing=panel.classList.contains('on');panel.classList.toggle('on');if(!closing)window.stickerQ='';rSP();if(closing)restoreChatInputFocus()}
 });
 
 /* Profile editing uses the controls bound by bindUserProfile/rProf only.
