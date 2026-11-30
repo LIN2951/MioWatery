@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MioWatery 本地聊天数据检查</title>
+<style>
+body{margin:0;background:#111;color:#eee;font:15px/1.6 system-ui,sans-serif;padding:22px;max-width:760px;margin:auto}
+h2{font-size:20px}p{color:#bbb}.panel{background:#1d1d1d;border:1px solid #444;border-radius:12px;padding:14px;margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+button{background:#eee;color:#111;border:0;border-radius:9px;padding:12px 16px;font-weight:600;margin:8px 8px 8px 0}
+small{color:#999}
+</style>
+<h2>MioWatery 本地聊天数据检查</h2>
+<p>此页面只读取当前网址浏览器中的本地存储，不会删除、修改或上传任何数据。</p>
+<div id="status" class="panel">正在只读检查……</div>
+<button id="copy" disabled>复制检查结果</button>
+<button id="refresh">重新检查</button>
+<p><small>请把检查结果发回聊天窗口。不要清除浏览器数据。</small></p>
+<script>
+const el=document.getElementById('status'),copy=document.getElementById('copy');let report='';
+function countChats(v){if(!v||typeof v!=='object')return {profiles:0,threads:0,messages:0};let profiles=0,threads=0,messages=0;for(const [pid,box] of Object.entries(v)){if(!box||typeof box!=='object')continue;profiles++;for(const val of Object.values(box)){threads++;if(Array.isArray(val))messages+=val.length;else if(val&&typeof val==='object'&&Array.isArray(val.messages))messages+=val.messages.length}}return {profiles,threads,messages}}
+function inspectState(v){if(!v||typeof v!=='object')return null;return {hasChats:!!v.chats,legacyChats:countChats(v.chats?{legacy:v.chats}:{}),chatsByUser:countChats(v.chatsByUser),activeUserProfile:v.activeUserProfile||null,topLevelKeys:Object.keys(v).length}}
+async function readDB(name){return new Promise((resolve)=>{let req;try{req=indexedDB.open(name)}catch(e){resolve({name,error:String(e)});return}req.onerror=()=>resolve({name,error:req.error?.message||'open failed'});req.onsuccess=()=>{const db=req.result;const stores=[...db.objectStoreNames];const tasks=stores.map(store=>new Promise(done=>{try{const tx=db.transaction(store,'readonly'),os=tx.objectStore(store),keys=os.getAllKeys(),vals=os.getAll();tx.oncomplete=()=>{let item={store,keys:keys.result.map(String).slice(0,40),count:vals.result.length};if(store==='state'){const idx=keys.result.findIndex(k=>k==='xsj');if(idx>=0){let s=vals.result[idx];try{if(typeof s==='string')s=JSON.parse(s)}catch(e){}item.xsj=inspectState(s)}const ci=keys.result.findIndex(k=>k==='chatsByUser');if(ci>=0)item.chatsByUser=countChats(vals.result[ci])}done(item)};tx.onerror=()=>done({store,error:tx.error?.message||'read failed'})}catch(e){done({store,error:String(e)})}}));Promise.all(tasks).then(items=>{db.close();resolve({name,stores:items})})}})}
+async function run(){el.textContent='正在只读检查……';const out={origin:location.origin,time:new Date().toISOString(),localStorage:{},indexedDB:[]};for(const k of ['xsj','xsj_meta']){try{const raw=localStorage.getItem(k);if(raw===null){out.localStorage[k]={exists:false};continue}let parsed=null;try{parsed=JSON.parse(raw)}catch(e){}out.localStorage[k]={exists:true,characters:raw.length,state:inspectState(parsed)}}catch(e){out.localStorage[k]={error:String(e)}}}
+try{if(indexedDB.databases){const dbs=await indexedDB.databases();for(const d of dbs){if(d.name)out.indexedDB.push(await readDB(d.name))}}else{out.indexedDB.push({note:'当前浏览器不支持列出数据库名称，仅检查应用默认数据库'});out.indexedDB.push(await readDB('xiaoshouji-v62-store'))}}catch(e){out.indexedDB.push({error:String(e)})}
+report=JSON.stringify(out,null,2);el.textContent=report;copy.disabled=false}
+copy.onclick=async()=>{try{await navigator.clipboard.writeText(report);copy.textContent='已复制'}catch(e){copy.textContent='复制失败，请长按结果复制'}};
+document.getElementById('refresh').onclick=run;run();
+</script></html>
