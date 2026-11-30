@@ -3,26 +3,9 @@
   "services": {
     "frontend": {
       "root": "."
-    },
-    "netease": {
-      "root": "server/netease",
-      "runtime": "container",
-      "entrypoint": "Dockerfile.vercel",
-      "rewrites": [
-        {
-          "source": "/api/netease/(.*)",
-          "destination": "/$1"
-        }
-      ]
     }
   },
   "rewrites": [
-    {
-      "source": "/api/netease/(.*)",
-      "destination": {
-        "service": "netease"
-      }
-    },
     {
       "source": "/(.*)",
       "destination": {
