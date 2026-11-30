@@ -23,3 +23,27 @@ self.addEventListener('push', e => {
     body: d.body || '', tag: d.tag || 'push', data: d.data || {}, icon: d.icon, renotify: true
   }));
 });
+
+
+// Inject only the isolated NetEase desktop bridge into main-site HTML navigations.
+// No caching and no modification of API, image, script, or other asset requests.
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || request.mode !== 'navigate') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || !['/', '/index.html'].includes(url.pathname)) return;
+  event.respondWith((async () => {
+    const response = await fetch(request);
+    const type = response.headers.get('content-type') || '';
+    if (!response.ok || !type.includes('text/html')) return response;
+    const original = await response.clone().text();
+    if (original.includes('/netease/desktop-bridge.js')) return response;
+    const injected = original.replace(/<\\/body\\s*>/i, '<script defer src="/netease/desktop-bridge.js"></script></body>');
+    if (injected === original) return response;
+    const headers = new Headers(response.headers);
+    headers.delete('content-length');
+    headers.delete('content-encoding');
+    headers.delete('etag');
+    return new Response(injected, { status: response.status, statusText: response.statusText, headers });
+  })().catch(() => fetch(request)));
+});
