@@ -1,6 +1,10 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id), store=window.localStorage, session=window.sessionStorage;
-let apiBase=(store.getItem('mio_netease_api')|| (location.origin+'/api/netease')).replace(/\/$/,''), sessionCookie=session.getItem('mio_netease_cookie')||'', searchType=1, current=null, queue=[], queueIndex=-1, mode=0, qrTimer=null, qrKey='', lyrics=[], sleepTimer=null, userId=0, localMap=new Map();
+const API_DEFAULT='https://api-enhanced-ubrb.vercel.app';
+const savedApi=store.getItem('mio_netease_api')||'';
+const apiSetting=(!savedApi||savedApi==='/api/netease'||savedApi.endsWith('/api/netease')||savedApi.includes('mio-watery-phoney'))?API_DEFAULT:savedApi;
+if(apiSetting!==savedApi)store.setItem('mio_netease_api',apiSetting);
+let apiBase=apiSetting.replace(/\/$/,''), sessionCookie=session.getItem('mio_netease_cookie')||'', searchType=1, current=null, queue=[], queueIndex=-1, mode=0, qrTimer=null, qrKey='', lyrics=[], sleepTimer=null, userId=0, localMap=new Map();
 const audio=$('audio');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const imgFallback='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"%3E%3Crect width="80" height="80" rx="12" fill="%232b2931"/%3E%3Ctext x="40" y="53" text-anchor="middle" fill="%23c9a9e8" font-size="38"%3E♪%3C/text%3E%3C/svg%3E';
@@ -16,8 +20,9 @@ async function api(path,opts={}){
   requestOptions.method='POST';
   requestOptions.body=JSON.stringify({cookie:sessionCookie});
  }
- const res=await fetch(url.toString(),requestOptions);
- if(!res.ok)throw Error('音乐服务请求失败：'+res.status);
+ let res;
+ try{res=await fetch(url.toString(),requestOptions)}catch(e){throw Error('无法连接网易云 API：请确认 '+apiBase+' 可访问并允许跨域请求（CORS）')}
+ if(!res.ok)throw Error('网易云 API 请求失败：HTTP '+res.status);
  const data=await res.json();
  const code=Number(data.code??data.data?.code);
  if(code&&![200,800,801,802,803].includes(code))throw Error(data.message||data.msg||'接口暂不可用');
