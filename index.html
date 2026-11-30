@@ -5729,7 +5729,7 @@ const fvFind=m=>{
   const keys=new Set([fvKey(m),fvLegacyKey(m)]);
   if(m.image&&Array.isArray(m.images)&&m.images.length===1)keys.add(fvLegacyKey({...m,images:undefined}));
   if(m.image&&!Array.isArray(m.images))keys.add(fvLegacyKey({...m,images:[m.image]}));
-  return fvMsgs().findIndex(f=>f.pid===cur&&(keys.has(f.k)||(!f.k&&f.t===(m.t||0)&&f.role===m.role&&String(f.text||'').trim()===String(m.content||'').trim())));
+  return fvMsgs().findIndex(f=>f.pid===cur&&(keys.has(f.k)||(!f.k&&!m.image&&!m.images&&!m.audio&&!m.stk&&!f.img&&!f.imgs&&!f.audio&&!f.type&&f.t===(m.t||0)&&f.role===m.role&&String(f.text||'').trim()===String(m.content||'').trim())));
 };
 function fvImgSmall(src){return new Promise(r=>{if(!src||/^data:image\/gif/.test(src))return r(src);const im=new Image();im.onload=()=>{const k=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);try{r(c.toDataURL('image/jpeg',.8))}catch(e){r(src)}};im.onerror=()=>r(src);im.src=src})}
 async function fvMake(m){
