@@ -35,7 +35,7 @@ async function search(q){
  if(!items?.length){root.innerHTML='<div class="empty">没有找到相关内容</div>';return}
  root.innerHTML=items.map((x,i)=>{
   const isAlbum=searchType===10, title=x.name||'未命名', sub=isAlbum?(x.artist?.name||x.artists?.map(a=>a.name).join(' / ')||'专辑'):(x.alias?.join(' / ')||'歌手');
-  return '<button class="track entity-track" data-entity="'+(isAlbum?'album':'artist')+'" data-id="'+esc(x.id)+'"><span class="num">'+(i+1)+'</span><img class="cover-sm" src="'+esc(x.picUrl||x.blurPicUrl||imgFallback)+'" onerror="this.src=\\''+imgFallback+'\\'"><span class="meta"><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></span><span>查看</span></button>';
+  return '<button class="track entity-track" data-entity="'+(isAlbum?'album':'artist')+'" data-id="'+esc(x.id)+'"><span class="num">'+(i+1)+'</span><img class="cover-sm" src="'+esc(x.picUrl||x.blurPicUrl||imgFallback)+'" onerror="this.src=\''+imgFallback+'\'"><span class="meta"><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></span><span>查看</span></button>';
  }).join('');
 }
 async function openEntity(type,id){
