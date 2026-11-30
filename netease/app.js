@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id), store=window.localStorage, session=window.sessionStorage;
-let apiBase=(store.getItem('mio_netease_api')||'').replace(/\/$/,''), sessionCookie=session.getItem('mio_netease_cookie')||'', searchType=1, current=null, queue=[], queueIndex=-1, mode=0, qrTimer=null, qrKey='', lyrics=[], sleepTimer=null, userId=0, localMap=new Map();
+let apiBase=(store.getItem('mio_netease_api')|| (location.origin+'/api/netease')).replace(/\/$/,''), sessionCookie=session.getItem('mio_netease_cookie')||'', searchType=1, current=null, queue=[], queueIndex=-1, mode=0, qrTimer=null, qrKey='', lyrics=[], sleepTimer=null, userId=0, localMap=new Map();
 const audio=$('audio');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const imgFallback='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"%3E%3Crect width="80" height="80" rx="12" fill="%232b2931"/%3E%3Ctext x="40" y="53" text-anchor="middle" fill="%23c9a9e8" font-size="38"%3E♪%3C/text%3E%3C/svg%3E';
