@@ -42,10 +42,12 @@ function rows(id,items,kind='song'){const root=$(id);if(!items?.length){root.inn
 function show(view){if(view!==currentView){previousView=currentView;currentView=view}document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+view));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view))}
 async function search(q){
  if(!q.trim())return;
- const d=await api('/cloudsearch?keywords='+encodeURIComponent(q)+'&type='+searchType+'&limit=30');
- const result=d.result||d, items=searchType===1?result.songs:searchType===1000?result.playlists:searchType===10?result.albums:result.artists;
- if(searchType===1){rows('searchResults',items);return}
- if(searchType===1000){rows('searchResults',items,'playlist');return}
+ const request=++searchRequestId,type=searchType;
+ const d=await api('/cloudsearch?keywords='+encodeURIComponent(q)+'&type='+type+'&limit=30');
+ if(request!==searchRequestId)return;
+ const result=d.result||d, items=type===1?result.songs:type===1000?result.playlists:type===10?result.albums:result.artists;
+ if(type===1){rows('searchResults',items);return}
+ if(type===1000){rows('searchResults',items,'playlist');return}
  const root=$('searchResults');
  if(!items?.length){root.innerHTML='<div class="empty">没有找到相关内容</div>';return}
  root.innerHTML=items.map((x,i)=>{
@@ -87,7 +89,7 @@ async function syncPlaylists(){try{let d=await api('/user/playlist?uid='+encodeU
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>show(t.dataset.view));
 document.addEventListener('click',e=>{let entity=e.target.closest('[data-entity]');if(entity)openEntity(entity.dataset.entity,entity.dataset.id);let s=e.target.closest('[data-song]');if(s){const listRoot=s.closest('.track-list');const buttons=listRoot?[...listRoot.querySelectorAll('[data-song]')]:[s];const nextQueue=buttons.map(b=>songMap.get(String(b.dataset.song))).filter(Boolean);if(nextQueue.length){queue=nextQueue;queueIndex=Math.max(0,buttons.indexOf(s))}const selected=songMap.get(String(s.dataset.song));if(selected){startSong(selected).then(ok=>{if(ok)openSongDetail()})}else playSong(s.dataset.song,queue).then(ok=>{if(ok)openSongDetail()})}let a=e.target.closest('[data-add]');if(a){let id=a.dataset.add;api('/song/detail?ids='+id).then(d=>{let song=d.songs?.[0];if(song)queue.push(song)}).catch(()=>{})}let p=e.target.closest('[data-playlist]');if(p)openPlaylist(p.dataset.playlist)});
 $('searchForm').onsubmit=e=>{e.preventDefault();search($('searchInput').value).catch(x=>alert(x.message))};
-document.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{searchType=+b.dataset.type;document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));if($('searchInput').value)search($('searchInput').value)});
+document.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{searchType=+b.dataset.type;document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));if($('searchInput').value)search($('searchInput').value).catch(x=>alert(x.message))});
 $('heroLogin').onclick=$('accountBtn').onclick=()=>{$('loginDialog').showModal();loginQr()};$('refreshQr').onclick=loginQr;
 $('refreshDaily').onclick=loadHome;$('refreshFree').onclick=()=>loadFreeSongs(recentSongs());$('loadPlaylists').onclick=loadHome;$('syncLibrary').onclick=syncPlaylists;
 $('showFavorites').onclick=async()=>{try{if(!userId)throw Error('请先登录并同步账号');let d=await api('/likelist?uid='+userId);let ids=(d.ids||[]).slice(0,500);if(!ids.length){rows('libraryList',[]);return}let detail=await api('/song/detail?ids='+ids.join(','));rows('libraryList',detail.songs||[])}catch(e){alert(e.message)}};
