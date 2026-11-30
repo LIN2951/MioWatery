@@ -4,7 +4,7 @@ const API_DEFAULT='https://api-enhanced-ubrb.vercel.app';
 const savedApi=store.getItem('mio_netease_api')||'';
 const apiSetting=(!savedApi||savedApi==='/api/netease'||savedApi.endsWith('/api/netease')||savedApi.includes('mio-watery-phoney'))?API_DEFAULT:savedApi;
 if(apiSetting!==savedApi)store.setItem('mio_netease_api',apiSetting);
-let apiBase=apiSetting.replace(/\/$/,''), sessionCookie=session.getItem('mio_netease_cookie')||'', searchType=1, current=null, queue=[], queueIndex=-1, mode=0, qrTimer=null, qrKey='', lyrics=[], sleepTimer=null, userId=0, localMap=new Map(), songMap=new Map(), activeLyricIndex=-1, queueLoop=false, freeCheckBusy=false, lyricRequestId=0;
+let apiBase=apiSetting.replace(/\/$/,''), sessionCookie=session.getItem('mio_netease_cookie')||'', searchType=1, current=null, queue=[], queueIndex=-1, mode=0, qrTimer=null, qrKey='', lyrics=[], sleepTimer=null, userId=0, localMap=new Map(), songMap=new Map(), activeLyricIndex=-1, queueLoop=false, freeCheckBusy=false, lyricRequestId=0, currentView='discover', previousView='discover';
 const audio=$('audio');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const imgFallback='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"%3E%3Crect width="80" height="80" rx="12" fill="%232b2931"/%3E%3Ctext x="40" y="53" text-anchor="middle" fill="%23c9a9e8" font-size="38"%3E♪%3C/text%3E%3C/svg%3E';
@@ -33,7 +33,7 @@ async function api(path,opts={}){
  return data;
 }
 function rows(id,items,kind='song'){const root=$(id);if(!items?.length){root.innerHTML='<div class="empty">暂时没有内容</div>';return}if(kind!=='playlist')items.forEach(x=>{if(x?.id!=null)songMap.set(String(x.id),x)});root.innerHTML=items.map((x,i)=>kind==='playlist'?'<button class="playlist-card" data-playlist="'+esc(x.id)+'"><img src="'+esc(x.coverImgUrl||x.picUrl||imgFallback)+'"><span>'+esc(x.name)+'</span></button>':'<div class="track"><span class="num">'+(i+1)+'</span><img class="cover-sm" src="'+esc(x.al?.picUrl||x.album?.picUrl||x.cover||imgFallback)+'" onerror="this.src=\''+imgFallback+'\'"><div class="meta"><b>'+esc(x.name||x.title)+'</b><small>'+esc((x.ar||x.artists||[]).map(a=>a.name).join(' / ')||x.artist||'未知歌手')+'</small></div><button data-add="'+esc(x.id)+'" title="加入队列">＋</button><button data-song="'+esc(x.id)+'" title="播放">▶</button></div>').join('')}
-function show(view){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+view));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view))}
+function show(view){if(view!==currentView){previousView=currentView;currentView=view}document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+view));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view))}
 async function search(q){
  if(!q.trim())return;
  const d=await api('/cloudsearch?keywords='+encodeURIComponent(q)+'&type='+searchType+'&limit=30');
@@ -85,7 +85,7 @@ document.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{searchType=+b
 $('heroLogin').onclick=$('accountBtn').onclick=()=>{$('loginDialog').showModal();loginQr()};$('refreshQr').onclick=loginQr;
 $('refreshDaily').onclick=loadHome;$('refreshFree').onclick=()=>loadFreeSongs(recentSongs());$('loadPlaylists').onclick=loadHome;$('syncLibrary').onclick=syncPlaylists;
 $('showFavorites').onclick=async()=>{try{if(!userId)throw Error('请先登录并同步账号');let d=await api('/likelist?uid='+userId);let ids=(d.ids||[]).slice(0,500);if(!ids.length){rows('libraryList',[]);return}let detail=await api('/song/detail?ids='+ids.join(','));rows('libraryList',detail.songs||[])}catch(e){alert(e.message)}};
-$('showCloud').onclick=async()=>{try{let d=await api('/user/cloud?limit=100');rows('libraryList',d.data?.map(x=>x.simpleSong)||[])}catch(e){alert(e.message)}};
+$('showCloud').onclick=async()=>{const root=$('libraryList');root.innerHTML='<div class="empty">正在读取网易云云盘…</div>';try{let d=await api('/user/cloud?limit=100&timestamp='+Date.now());const list=Array.isArray(d.data)?d.data.map(x=>x.simpleSong).filter(Boolean):[];rows('libraryList',list);if(!list.length)root.innerHTML='<div class="empty">云盘暂时没有歌曲</div>'}catch(e){const msg=/HTTP 301/.test(e.message)?'网易云云盘没有识别到有效登录凭证（HTTP 301）。这通常是登录凭证过期或接口缓存了旧登录状态。请重新扫码登录后再试。':'云盘暂时无法读取：'+e.message;root.innerHTML='<div class="empty cloud-error">'+esc(msg)+'</div>'}};
 $('privateFm').onclick=async()=>{try{let d=await api('/personal_fm');let songs=d.data||d;queue=songs;queueIndex=0;rows('dailyList',songs);if(songs[0])startSong(songs[0])}catch(e){alert('私人 FM 暂不可用：'+e.message)}};
 $('localMusicBtn').onclick=()=>$('localFiles').click();
 $('localFiles').onchange=e=>{const files=[...e.target.files||[]];const songs=files.map((file,i)=>{const id='local-'+Date.now()+'-'+i;const song={id,name:file.name.replace(/\.[^.]+$/,''),ar:[{name:'本地文件'}],localUrl:URL.createObjectURL(file)};localMap.set(String(id),song);return song});rows('libraryList',songs);queue=songs;queueIndex=-1};
@@ -99,13 +99,14 @@ $('nextTrack').onclick=()=>{if(!queue.length)return;if(mode===1&&queue.length>1)
 audio.ontimeupdate=()=>{$('currentTime').textContent=fmt(audio.currentTime);$('duration').textContent=fmt(audio.duration);if(audio.duration)$('seek').value=audio.currentTime/audio.duration*1000;updateLyricPosition()};
 $('seek').oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*$('seek').value/1000};
 $('modeBtn').onclick=()=>{mode=(mode+1)%3;$('modeBtn').textContent=['顺序播放','随机播放','单曲循环'][mode]};
-$('toggleQueue').onclick=()=>{$('queueList').innerHTML=queue.map((x,i)=>'<div class="track"><div class="meta"><b>'+esc(x.name)+'</b><small>'+esc((x.ar||[]).map(a=>a.name).join('/'))+'</small></div><button data-queue="'+i+'">▶</button></div>').join('')||'<div class="empty">队列为空</div>';$('queueDialog').showModal()};
-$('queueList').onclick=e=>{let b=e.target.closest('[data-queue]');if(b){queueIndex=+b.dataset.queue;startSong(queue[queueIndex])}};
+function renderQueue(){$('queueList').innerHTML=queue.map((x,i)=>'<div class="track"><div class="meta"><b>'+esc(x.name)+(current&&String(current.id)===String(x.id)?' <small class="queue-playing">正在播放</small>':'')+'</b><small>'+esc((x.ar||x.artists||[]).map(a=>a.name).join('/'))+'</small></div><button data-queue="'+i+'" title="播放">▶</button><button class="queue-remove" data-remove-queue="'+i+'" title="从队列删除" aria-label="从队列删除">×</button></div>').join('')||'<div class="empty">队列为空</div>'}
+$('toggleQueue').onclick=()=>{renderQueue();$('queueDialog').showModal()};
+$('queueList').onclick=e=>{const remove=e.target.closest('[data-remove-queue]');if(remove){const index=Number(remove.dataset.removeQueue);if(index>=0&&index<queue.length){queue.splice(index,1);if(index<queueIndex)queueIndex--;else if(index===queueIndex)queueIndex=index-1;if(!queue.length)queueIndex=-1;renderQueue()}return}let b=e.target.closest('[data-queue]');if(b){queueIndex=+b.dataset.queue;startSong(queue[queueIndex])}};
 $('likeCurrent').onclick=async()=>{if(!current)return;try{await api('/like?id='+current.id+'&like=true');$('likeCurrent').textContent='♥'}catch(e){alert(e.message)}};
-$('songDetailBtn').onclick=openSongDetail;$('songDetailBack').onclick=()=>show('discover');$('listLoopBtn').onclick=()=>{queueLoop=!queueLoop;$('listLoopBtn').textContent=queueLoop?'歌单循环中':'歌单循环'};
+$('songDetailBtn').onclick=openSongDetail;$('songDetailBack').onclick=()=>show(previousView);$('listLoopBtn').onclick=()=>{queueLoop=!queueLoop;$('listLoopBtn').textContent=queueLoop?'歌单循环中':'歌单循环'};
 $('sleepBtn').onclick=()=>{let m=prompt('多少分钟后停止播放？');if(!m)return;clearTimeout(sleepTimer);sleepTimer=setTimeout(()=>{audio.pause();$('playToggle').textContent='▶'},Math.max(1,+m)*60000)};
 $('clearRecent').onclick=()=>{store.removeItem('mio_netease_recent');renderRecent()};
-$('playlistBack').onclick=()=>show('discover');$('backBtn').onclick=()=>{if(window.parent!==window)window.parent.postMessage({type:'mio-netease-close'},location.origin);else location.href='../'};
+$('playlistBack').onclick=()=>show(previousView);$('backBtn').onclick=()=>{if(window.parent!==window)window.parent.postMessage({type:'mio-netease-close'},location.origin);else location.href='../'};
 $('settingsBtn').onclick=()=>$('settingsDialog').showModal();$('apiBase').value=apiBase;$('quality').value=store.getItem('mio_netease_quality')||'standard';$('quality').onchange=()=>store.setItem('mio_netease_quality',$('quality').value);$('saveApi').onclick=()=>{apiBase=$('apiBase').value.trim().replace(/\/$/,'');store.setItem('mio_netease_api',apiBase);$('settingsDialog').close();loadHome();if(sessionCookie)loadAccount()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')clearInterval(qrTimer)});
 renderRecent();if(apiBase){loadHome();if(sessionCookie)loadAccount()}else{$('settingsDialog').showModal()}
