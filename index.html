@@ -5649,11 +5649,16 @@ function tick(){const d=new Date(),p=n=>String(n).padStart(2,'0');
   $('#dt').innerHTML=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日<br>'+['日曜日','月曜日','火曜日','水曜日','木曜日','金曜日','土曜日'][d.getDay()]}
 tick();setInterval(tick,20000);
 function rHome(){
-  setHomePage(homePage);desktopApply();$('#tw').innerHTML=decoHTML();
-  renderMemoImage();
-  const lp=P(S.last),m=lp&&(S.chats[lp.id]||[]).slice(-1)[0];
-  $('#rc').innerHTML=m?`<b>${esc(lp.name)}</b><small>${esc(m.content)}</small>`:'<small>还没有对话</small>';
-  $('#rc').dataset.chat=m?lp.id:'';
+  // 先完成桌面基础内容；美化组件失败不能阻断桌面主体显示。
+  try{setHomePage(homePage)}catch(e){console.error('桌面分页初始化失败',e)}
+  try{$('#tw').innerHTML=decoHTML()}catch(e){console.error('桌面装饰初始化失败',e)}
+  try{renderMemoImage()}catch(e){console.error('桌面备忘录图片初始化失败',e)}
+  try{
+    const lp=P(S.last),m=lp&&(S.chats[lp.id]||[]).slice(-1)[0];
+    $('#rc').innerHTML=m?`<b>${esc(lp.name)}</b><small>${esc(m.content)}</small>`:'<small>还没有对话</small>';
+    $('#rc').dataset.chat=m?lp.id:'';
+  }catch(e){console.error('桌面 Messages 卡片初始化失败',e)}
+  try{desktopApply()}catch(e){console.error('桌面美化初始化失败，已保留桌面主体',e)}
 }
 function renderMemoImage(){const box=$('#memo-image-box');if(!box)return;const title=$('#memo-image-title');if(title&&document.activeElement!==title)title.value=S.memoImageTitle??'备忘录图片';box.innerHTML=S.memoImage?`<img src="${S.memoImage}" alt="${esc(S.memoImageTitle||'图片')}">`:'';}
 function chooseMemoImage(){const f=$('#memo-image-file');if(f)f.click()}
