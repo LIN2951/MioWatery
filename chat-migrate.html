@@ -2,44 +2,70 @@
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>MioWatery 聊天记录安全迁移</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#101010;color:#eee;font:15px/1.65 system-ui,-apple-system,sans-serif;padding:22px;max-width:720px;margin:auto}h2{font-size:21px;margin:8px 0}p{color:#bbb}.card{background:#1b1b1b;border:1px solid #383838;border-radius:14px;padding:16px;margin:14px 0}button,.file{display:inline-block;background:#f2f2f2;color:#111;border:0;border-radius:10px;padding:12px 16px;font-weight:700;margin:8px 6px 8px 0;font-size:14px}.file input{display:none}button:disabled{opacity:.45}.status{white-space:pre-wrap;overflow-wrap:anywhere;color:#ddd;background:#080808;border-radius:10px;padding:12px;min-height:48px}.muted{color:#999;font-size:13px}.warn{color:#ffd98b}.ok{color:#9ee6b0}
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#101010;color:#eee;font:15px/1.65 system-ui,-apple-system,sans-serif;padding:22px;max-width:720px;margin:auto}h2{font-size:21px;margin:8px 0}p{color:#bbb}.card{background:#1b1b1b;border:1px solid #383838;border-radius:14px;padding:16px;margin:14px 0}button,.file{display:inline-block;background:#f2f2f2;color:#111;border:0;border-radius:10px;padding:12px 16px;font-weight:700;margin:8px 6px 8px 0;font-size:14px}.secondary{background:#333;color:#eee;border:1px solid #555}button:disabled{opacity:.45}.file input{display:none}.status{white-space:pre-wrap;overflow-wrap:anywhere;color:#ddd;background:#080808;border-radius:10px;padding:12px;min-height:48px}.muted{color:#999;font-size:13px}.ok{color:#9ee6b0}.warn{color:#ffd98b}
 </style>
 <h2>MioWatery 聊天记录安全迁移</h2>
-<p>把旧网址保存的聊天记录迁移到主网址。整个过程在你的浏览器本地完成，不会上传聊天正文。</p>
+<p>把旧网址保存的聊天记录合并到主网址。聊天正文只在两个浏览器页面之间传递，不会上传到外部服务器。</p>
 <div class="card" id="source" hidden>
- <b>第一步：从旧网址导出</b>
- <p>当前网址是旧网址。将从本机 IndexedDB 读取聊天记录，并生成一个备份文件。</p>
- <button id="export">导出旧聊天记录</button>
- <div id="sourceStatus" class="status">等待导出</div>
+ <b>旧网址：一键发送到主网址</b>
+ <p>点击后会打开主网址迁移页，读取本机旧聊天记录并通过浏览器页面通道发送。请保持两个页面打开。</p>
+ <button id="oneClick">一键合并到主网址</button>
+ <button id="export" class="secondary">仅导出备份文件</button>
+ <div id="sourceStatus" class="status">等待操作</div>
 </div>
 <div class="card" id="target" hidden>
- <b>第二步：导入到主网址</b>
- <p>当前网址是主网址。先选择刚才导出的 JSON 文件。导入前会自动下载主网址当前数据备份，再把旧会话合并进去，不会清空主网址已有聊天。</p>
+ <b>主网址：导入旧聊天记录</b>
+ <p>导入前会先在本机数据库保存一份完整备份，再合并旧会话；不会清空主网址已有聊天。</p>
  <label class="file">选择旧网址导出的文件<input id="file" type="file" accept=".json,application/json"></label>
  <button id="import" disabled>安全合并并恢复聊天记录</button>
  <div id="targetStatus" class="status">等待选择备份文件</div>
 </div>
 <div class="card" id="other" hidden>
  <b>请使用正确的网址</b>
- <p>旧网址导出：<code>https://mio-watery-phoney.vercel.app/chat-migrate.html</code></p>
- <p>主网址导入：<code>https://mio-watery-phone.vercel.app/chat-migrate.html</code></p>
+ <p>旧网址：https://mio-watery-phoney.vercel.app/chat-migrate.html</p>
+ <p>主网址：https://mio-watery-phone.vercel.app/chat-migrate.html</p>
 </div>
-<p class="muted">请勿关闭页面或清理浏览器数据，直到迁移完成。迁移只合并聊天记录和缺失的角色/用户档案资料，不会删除目标网址已有数据。</p>
+<p class="muted">请勿关闭旧网址页面或清理浏览器数据，直到迁移完成。迁移不会删除旧网址上的任何内容。</p>
 <script>
 const OLD='mio-watery-phoney.vercel.app',MAIN='mio-watery-phone.vercel.app',DB='xiaoshouji-v62-store';
 const $=id=>document.getElementById(id);
+function parseMaybe(v){if(typeof v==='string'){try{return JSON.parse(v)}catch(e){return {}}}return v&&typeof v==='object'?v:{}}
 function showCounts(box){let threads=0,messages=0;for(const p of Object.values(box||{})){if(!p||typeof p!=='object')continue;for(const arr of Object.values(p)){threads++;if(Array.isArray(arr))messages+=arr.length;else if(arr&&Array.isArray(arr.messages))messages+=arr.messages.length}}return {threads,messages}}
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error||Error('无法打开本地数据库'))})}
-async function readAll(){const db=await openDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('state','readonly'),s=tx.objectStore('state');let xsj=null,chats=null;s.get('xsj').onsuccess=e=>xsj=e.target.result||null;s.get('chatsByUser').onsuccess=e=>chats=e.target.result||null;tx.oncomplete=()=>{try{if(typeof xsj==='string')xsj=JSON.parse(xsj)}catch(e){reject(Error('本地状态数据无法解析'));return}resolve({xsj:xsj||{},chatsByUser:chats||xsj?.chatsByUser||{}})};tx.onerror=()=>reject(tx.error||Error('读取失败'))})}finally{db.close()}}
-function download(obj,name){const blob=new Blob([JSON.stringify(obj)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
-function parsePack(p){if(!p||p.schema!=='miowatery-chat-transfer-v1'||!p.chatsByUser||typeof p.chatsByUser!=='object')throw Error('文件格式不正确，请选择旧网址导出的迁移文件');return p}
+async function readAll(){const db=await openDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('state','readonly'),s=tx.objectStore('state');let xsj=null,chats=null;s.get('xsj').onsuccess=e=>xsj=parseMaybe(e.target.result);s.get('chatsByUser').onsuccess=e=>chats=parseMaybe(e.target.result);tx.oncomplete=()=>{const nested=parseMaybe(xsj.chatsByUser);resolve({xsj:xsj,chatsByUser:Object.keys(chats).length?chats:nested})};tx.onerror=()=>reject(tx.error||Error('读取失败'))})}finally{db.close()}}
+function download(obj,name){const blob=new Blob([JSON.stringify(obj)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)}
+function makePack(d){const counts=showCounts(d.chatsByUser);if(!counts.messages)throw Error('没有读取到聊天消息，未发送空数据');return {schema:'miowatery-chat-transfer-v1',sourceOrigin:location.origin,exportedAt:new Date().toISOString(),chatsByUser:d.chatsByUser,userProfiles:Array.isArray(d.xsj.userProfiles)?d.xsj.userProfiles:[],personas:Array.isArray(d.xsj.personas)?d.xsj.personas:[],npcs:Array.isArray(d.xsj.npcs)?d.xsj.npcs:[]}}
+function parsePack(p){if(!p||p.schema!=='miowatery-chat-transfer-v1'||!p.chatsByUser||typeof p.chatsByUser!=='object'||Array.isArray(p.chatsByUser))throw Error('迁移数据格式不正确');if(p.sourceOrigin!=='https://'+OLD)throw Error('来源网址不匹配，已拒绝导入');return p}
+function mergeChatStores(oldBox,newBox){const out=structuredClone(oldBox&&typeof oldBox==='object'?oldBox:{});for(const [pid,threads] of Object.entries(newBox||{})){if(!out[pid]||typeof out[pid]!=='object')out[pid]={};for(const [cid,arr] of Object.entries(threads||{})){const existing=Array.isArray(out[pid][cid])?out[pid][cid]:[];if(!Array.isArray(arr)){if(!existing.length)out[pid][cid]=arr;continue}const seen=new Set(existing.map(m=>JSON.stringify([m?.role,m?.content,m?.t])));const merged=existing.slice();for(const m of arr){const k=JSON.stringify([m?.role,m?.content,m?.t]);if(!seen.has(k)){seen.add(k);merged.push(m)}}merged.sort((a,b)=>(Number(a?.t)||0)-(Number(b?.t)||0));out[pid][cid]=merged}}return out}
+function mergeById(current,incoming,key){const a=Array.isArray(current)?current.slice():[];const ids=new Set(a.map(x=>x&&x[key]).filter(Boolean));for(const x of incoming||[])if(x&&(!x[key]||!ids.has(x[key]))){a.push(x);if(x[key])ids.add(x[key])}return a}
+async function applyPack(pack){pack=parsePack(pack);const current=await readAll(),mergedChats=mergeChatStores(current.chatsByUser,pack.chatsByUser),next=Object.assign({},current.xsj);next.userProfiles=mergeById(next.userProfiles,pack.userProfiles,'id');next.personas=mergeById(next.personas,pack.personas,'id');next.npcs=mergeById(next.npcs,pack.npcs,'id');delete next.chats;delete next.chatsByUser;const stamp=Date.now(),backup={schema:'miowatery-local-before-restore-v1',createdAt:new Date().toISOString(),xsj:current.xsj,chatsByUser:current.chatsByUser};const db=await openDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite'),s=tx.objectStore('state');s.put(backup,'chatMigrationBackup-'+stamp);s.put(JSON.stringify(next),'xsj');s.put(mergedChats,'chatsByUser');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('保存失败'));tx.onabort=()=>reject(tx.error||Error('保存中断'))})}finally{db.close()}download(backup,'MioWatery-合并前本地备份-'+stamp+'.json');return showCounts(mergedChats)}
 if(location.hostname===OLD){$('source').hidden=false}
 else if(location.hostname===MAIN){$('target').hidden=false}
 else{$('other').hidden=false}
-$('export').onclick=async()=>{const el=$('sourceStatus');$('export').disabled=true;el.textContent='正在读取旧网址数据库……';try{const d=await readAll(),counts=showCounts(d.chatsByUser);if(!counts.messages)throw Error('没有读取到聊天消息，未生成空备份');const pack={schema:'miowatery-chat-transfer-v1',sourceOrigin:location.origin,exportedAt:new Date().toISOString(),chatsByUser:d.chatsByUser,userProfiles:Array.isArray(d.xsj.userProfiles)?d.xsj.userProfiles:[],personas:Array.isArray(d.xsj.personas)?d.xsj.personas:[],npcs:Array.isArray(d.xsj.npcs)?d.xsj.npcs:[]};download(pack,'MioWatery-聊天记录备份-'+new Date().toISOString().slice(0,10)+'.json');el.textContent='导出成功！\n会话数：'+counts.threads+'\n消息数：'+counts.messages+'\n\n文件已下载。请保留这个文件，再打开主网址进行导入。';}catch(e){el.textContent='导出失败：'+(e.message||e)}finally{$('export').disabled=false}};
+let targetWindow=null,pendingPack=null,transferReady=false,transferDone=false;
+window.addEventListener('message',async e=>{
+ if(location.hostname===OLD){
+  if(e.origin!=='https://'+MAIN||e.source!==targetWindow)return;
+  if(e.data?.type==='MIO_MIGRATE_READY'&&pendingPack&&!transferDone){targetWindow.postMessage({type:'MIO_MIGRATE_PAYLOAD',payload:pendingPack},'https://'+MAIN);$('sourceStatus').textContent='已连接主网址，正在发送旧聊天记录……';}
+  if(e.data?.type==='MIO_MIGRATE_RESULT'){transferDone=true;const c=e.data.counts||{};$('sourceStatus').textContent='合并成功！\n主网址当前会话：'+c.threads+'\n主网址消息总数：'+c.messages+'\n\n可以切回主网址并刷新 MioWatery。旧网址的原始聊天记录仍然保留。';$('sourceStatus').classList.add('ok')}
+  if(e.data?.type==='MIO_MIGRATE_ERROR'){$('sourceStatus').textContent='主网址合并失败：'+(e.data.message||'未知错误')+'\n旧网址数据没有被删除。'}
+ }else if(location.hostname===MAIN){
+  if(e.origin!=='https://'+OLD||e.source!==window.opener)return;
+  if(e.data?.type==='MIO_MIGRATE_PAYLOAD'){
+   const status=$('targetStatus');status.textContent='已收到旧网址数据，正在先备份再合并……';
+   try{const c=await applyPack(e.data.payload);status.textContent='一键合并成功！\n当前主网址会话：'+c.threads+'\n当前主网址消息总数：'+c.messages+'\n\n合并前备份已保存到本机数据库，并尝试下载备份文件。现在可以返回主页面并刷新。';status.classList.add('ok');window.opener.postMessage({type:'MIO_MIGRATE_RESULT',counts:c},'https://'+OLD)}
+   catch(err){status.textContent='合并失败：'+(err.message||err)+'\n请不要清理旧网址数据。';window.opener.postMessage({type:'MIO_MIGRATE_ERROR',message:err.message||String(err)},'https://'+OLD)}
+  }
+ }
+});
+if(location.hostname===MAIN&&new URLSearchParams(location.search).get('receive')==='1'){
+ $('targetStatus').textContent='等待旧网址发送聊天记录……请保持此页面打开。';
+ if(window.opener){const ping=()=>{try{window.opener.postMessage({type:'MIO_MIGRATE_READY'},'https://'+OLD)}catch(e){}};ping();const timer=setInterval(()=>{if($('targetStatus').textContent.includes('成功')||$('targetStatus').textContent.includes('失败'))clearInterval(timer);else ping()},900);setTimeout(()=>clearInterval(timer),60000)}
+ else $('targetStatus').textContent='浏览器没有保留页面连接。请返回旧网址重试一键合并，或使用下方 JSON 备份导入方式。';
+}
+$('oneClick').onclick=async()=>{const btn=$('oneClick'),el=$('sourceStatus');btn.disabled=true;try{el.textContent='正在打开主网址迁移页面……';targetWindow=window.open('https://'+MAIN+'/chat-migrate.html?receive=1','_blank');if(!targetWindow)throw Error('浏览器拦截了新页面，请允许此网站打开新标签页后重试');el.textContent='主网址页面已打开，正在读取旧聊天记录……';const d=await readAll();pendingPack=makePack(d);const c=showCounts(pendingPack.chatsByUser);el.textContent='已读取旧聊天记录：'+c.threads+' 个会话、'+c.messages+' 条消息。正在等待主网址连接……请保持两个页面打开。';setTimeout(()=>{if(!transferDone&&pendingPack)el.textContent+='\n如果一直没有连接，请确认新打开的页面地址是 mio-watery-phone.vercel.app，并且没有关闭任一页面。'},12000)}catch(e){el.textContent='无法启动一键合并：'+(e.message||e)+'\n你仍可使用“仅导出备份文件”作为备用方式。'}finally{btn.disabled=false}};
+$('export').onclick=async()=>{const el=$('sourceStatus');$('export').disabled=true;el.textContent='正在读取旧网址数据库……';try{const d=await readAll(),pack=makePack(d),counts=showCounts(pack.chatsByUser);download(pack,'MioWatery-聊天记录备份-'+new Date().toISOString().slice(0,10)+'.json');el.textContent='导出成功！\n会话数：'+counts.threads+'\n消息数：'+counts.messages+'\n\n文件已下载。请保留文件，再到主网址导入。'}catch(e){el.textContent='导出失败：'+(e.message||e)}finally{$('export').disabled=false}};
 let selected=null;
-$('file').onchange=async e=>{const f=e.target.files?.[0];$('import').disabled=true;if(!f)return;try{const p=parsePack(JSON.parse(await f.text())),c=showCounts(p.chatsByUser);if(!c.messages)throw Error('备份中没有消息');selected=p;$('targetStatus').textContent='文件检查通过\n旧会话：'+c.threads+'\n旧消息：'+c.messages+'\n\n确认后开始安全合并。';$('import').disabled=false}catch(err){selected=null;$('targetStatus').textContent='无法使用这个文件：'+(err.message||err)}};
-function mergeChatStores(oldBox,newBox){const out=structuredClone(oldBox&&typeof oldBox==='object'?oldBox:{});for(const [pid,threads] of Object.entries(newBox||{})){if(!out[pid]||typeof out[pid]!=='object')out[pid]={};for(const [cid,arr] of Object.entries(threads||{})){const existing=Array.isArray(out[pid][cid])?out[pid][cid]:[];if(!Array.isArray(arr)){if(!existing.length)out[pid][cid]=arr;continue}const seen=new Set(existing.map(m=>JSON.stringify([m?.role,m?.content,m?.t])));const merged=existing.slice();for(const m of arr){const k=JSON.stringify([m?.role,m?.content,m?.t]);if(!seen.has(k)){seen.add(k);merged.push(m)}}merged.sort((a,b)=>(Number(a?.t)||0)-(Number(b?.t)||0));out[pid][cid]=merged}}return out}
-function mergeById(current,incoming,key){const a=Array.isArray(current)?current.slice():[];const ids=new Set(a.map(x=>x&&x[key]).filter(Boolean));for(const x of incoming||[])if(x&&(!x[key]||!ids.has(x[key]))){a.push(x);if(x[key])ids.add(x[key])}return a}
-$('import').onclick=async()=>{if(!selected)return;const btn=$('import'),el=$('targetStatus');btn.disabled=true;el.textContent='正在备份当前数据并合并聊天记录……请勿关闭页面。';let db;try{const current=await readAll();const backup={schema:'miowatery-local-before-restore-v1',createdAt:new Date().toISOString(),xsj:current.xsj,chatsByUser:current.chatsByUser};download(backup,'MioWatery-导入前本地备份-'+Date.now()+'.json');const mergedChats=mergeChatStores(current.chatsByUser,selected.chatsByUser);const next=Object.assign({},current.xsj);next.userProfiles=mergeById(next.userProfiles,selected.userProfiles,'id');next.personas=mergeById(next.personas,selected.personas,'id');next.npcs=mergeById(next.npcs,selected.npcs,'id');delete next.chats;delete next.chatsByUser;const serialized=JSON.stringify(next);db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite'),s=tx.objectStore('state');s.put(serialized,'xsj');s.put(mergedChats,'chatsByUser');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('保存失败'));tx.onabort=()=>reject(tx.error||Error('保存中断'))});const c=showCounts(mergedChats);el.textContent='迁移成功！\n当前网址聊天会话：'+c.threads+'\n当前网址消息总数：'+c.messages+'\n\n已保留目标网址原有数据，并合并旧网址聊天记录。导入前备份文件也已下载。\n\n请返回 MioWatery 主页面并刷新一次。';el.classList.add('ok')}catch(err){el.textContent='迁移未完成：'+(err.message||err)+'\n请保留旧网址和导出的 JSON 文件，不要删除任何数据。'}finally{if(db)db.close();btn.disabled=false}};
+$('file').onchange=async e=>{const f=e.target.files?.[0];$('import').disabled=true;if(!f)return;try{const p=parsePack(JSON.parse(await f.text())),c=showCounts(p.chatsByUser);if(!c.messages)throw Error('备份中没有消息');selected=p;$('targetStatus').textContent='文件检查通过\n旧会话：'+c.threads+'\n旧消息：'+c.messages+'\n\n点击按钮安全合并。';$('import').disabled=false}catch(err){selected=null;$('targetStatus').textContent='无法使用这个文件：'+(err.message||err)}};
+$('import').onclick=async()=>{if(!selected)return;const btn=$('import'),el=$('targetStatus');btn.disabled=true;el.textContent='正在备份当前数据并合并聊天记录……请勿关闭页面。';try{const c=await applyPack(selected);el.textContent='迁移成功！\n当前网址聊天会话：'+c.threads+'\n当前网址消息总数：'+c.messages+'\n\n合并前备份已保存到本机数据库，并尝试下载备份文件。请返回主页面刷新。';el.classList.add('ok')}catch(err){el.textContent='迁移未完成：'+(err.message||err)+'\n请保留旧网址和 JSON 文件，不要删除任何数据。'}finally{btn.disabled=false}};
 </script></html>
