@@ -14,10 +14,11 @@
 
 ## 后端与会话
 
-- `server/netease/` 使用独立的 Node.js 容器服务，运行兼容 NeteaseCloudMusicApi 的社区维护实现。
-- 根目录 `vercel.json` 将 `/api/netease/*` 路由到独立容器；前端和网易云服务同属一个 Vercel deployment，但容器、路由和代码与 QQ 音乐分离。
+- 网易云 API 统一使用用户自建的 `https://api-enhanced-ubrb.vercel.app`，前端直接请求该服务。
+- 不再将 Mio Vercel 的 `/api/netease/*` 路由指向旧的内置容器；`vercel.json` 已移除该容器服务路由，避免旧 API 继续参与请求。
 - 登录 Cookie 只保存在当前标签页的 `sessionStorage`；已登录请求通过 HTTPS POST 请求体传递 Cookie，不写入 URL 或 `localStorage`。
-- API 服务为非官方接口，可能因上游变化、地区、风控、版权或会员权限而不可用。二维码能生成不等于真实账号登录、歌单同步和所有歌曲播放均已验收。
+- API 服务为非官方接口，可能因上游变化、地区、风控、跨域策略、版权或会员权限而不可用。二维码能生成不等于真实账号登录、歌单同步和所有歌曲播放均已验收。
+- 前端会自动把旧的 Mio 内置 `/api/netease` 地址迁移到用户指定的 API 域名；用户在设置中手动填写的其他 API 地址会保留。
 - 不绕过 DRM、付费或版权限制。
 
 ## 预览与桌面入口
