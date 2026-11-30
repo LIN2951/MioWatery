@@ -14476,11 +14476,12 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
   try{
     const originalBub=bub;
     bub=function(m,i,first,last){
-      const row=originalBub.apply(this,arguments);
+      const rendered=originalBub.apply(this,arguments);
+      const row=rendered&&rendered.matches&&rendered.matches('.r')?rendered:(rendered&&rendered.closest?rendered.closest('.r'):null);
+      const el=rendered&&rendered.matches&&rendered.matches('.m')?rendered:(row&&row.querySelector('.m'));
       try{
         const pics=Array.isArray(m&&m.images)&&m.images.length?m.images:(m&&m.image?[m.image]:[]);
-        if(!row||!pics.length)return row;
-        const el=row.querySelector('.m');if(!el)return row;
+        if(!row||!el||!pics.length)return rendered;
         el.classList.add('image-msg');
         el.classList.toggle('photo-bg-black',m.photoBg==='black');
         el.classList.toggle('photo-bg-white',m.photoBg==='white');
@@ -14490,7 +14491,7 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
             '<img class="chat-photo-thumb" data-photo-index="'+k+'" src="'+esc(src)+'" alt="聊天照片 '+(k+1)+'" loading="lazy" decoding="async" draggable="false">'
           ).join('')+'</div>';
       }catch(e){}
-      return row;
+      return rendered;
     };
   }catch(e){}
   try{
