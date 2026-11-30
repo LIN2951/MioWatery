@@ -6564,7 +6564,15 @@ function removePhotoFromMessage(i,photoIndex){
 function photoMessageMenu(i,photoIndex){
  const h=S.chats[cur],m=h&&h[i],pics=m&&(Array.isArray(m.images)&&m.images.length?m.images:(m.image?[m.image]:[]));
  if(!m||m.role!=='user'||!pics||!Number.isInteger(photoIndex)||photoIndex<0||photoIndex>=pics.length)return;
- const pid=cur,history=h;showMsgMenu([[{label:'设为我的头像',icon:'user',run:()=>setAvatarFromMessage(m,'me',photoIndex)},{label:'设为角色头像',icon:'user',run:()=>setAvatarFromMessage(m,'role',photoIndex)},{label:'下载照片',icon:'download',run:()=>openPhotoDownloadSheet(m)},{label:'删除这张照片',icon:'trash',danger:1,run:()=>{if(cur!==pid||S.chats[pid]!==history||history[i]!==m)return toast('聊天对象已切换，未删除照片');removePhotoFromMessage(i,photoIndex)}}]]);
+ const pid=cur,history=h,photoSrc=pics[photoIndex],photoFav={...m,content:'',image:photoSrc,images:[photoSrc]};
+ const saved=fvFind(photoFav)>=0;
+ showMsgMenu([[
+  {label:saved?'取消收藏这张照片':'收藏这张照片',icon:'star',run:async()=>{if(cur!==pid||S.chats[pid]!==history||history[i]!==m)return toast('聊天对象已切换，未修改收藏');await fvToggle(photoFav)}},
+  {label:'设为我的头像',icon:'user',run:()=>setAvatarFromMessage(m,'me',photoIndex)},
+  {label:'设为角色头像',icon:'user',run:()=>setAvatarFromMessage(m,'role',photoIndex)},
+  {label:'下载照片',icon:'download',run:()=>openPhotoDownloadSheet(m)},
+  {label:'删除这张照片',icon:'trash',danger:1,run:()=>{if(cur!==pid||S.chats[pid]!==history||history[i]!==m)return toast('聊天对象已切换，未删除照片');removePhotoFromMessage(i,photoIndex)}}
+ ]]);
 }
 function searchCurrentChat(){
   const h=S.chats[cur]||[],term=prompt('搜索当前角色的聊天记录','');if(term===null)return;
