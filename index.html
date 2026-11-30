@@ -14410,6 +14410,7 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
           {label:'设为我的头像',icon:'user',run:()=>setAvatarFromMessage(m,'me',photoIndex)},
           {label:'设为角色头像',icon:'user',run:()=>setAvatarFromMessage(m,'role',photoIndex)},
           {label:'下载照片',icon:'download',run:()=>openPhotoDownloadSheet(m)}
+          ,{label:fvFind({...m,image:pics[photoIndex],images:undefined})>=0?'取消收藏这张照片':'收藏这张照片',icon:'star',run:()=>fvToggle({...m,image:pics[photoIndex],images:undefined})}
         ],
         [
           {label:'照片背景：黑色',icon:'moon',run:()=>setBg('black')},
