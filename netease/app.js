@@ -4,7 +4,7 @@ const API_DEFAULT='https://api-enhanced-ubrb.vercel.app';
 const savedApi=store.getItem('mio_netease_api')||'';
 const apiSetting=(!savedApi||savedApi==='/api/netease'||savedApi.endsWith('/api/netease')||savedApi.includes('mio-watery-phoney'))?API_DEFAULT:savedApi;
 if(apiSetting!==savedApi)store.setItem('mio_netease_api',apiSetting);
-let apiBase=apiSetting.replace(/\/$/,''), sessionCookie=session.getItem('mio_netease_cookie')||'', searchType=1, current=null, queue=[], queueIndex=-1, mode=0, qrTimer=null, qrKey='', lyrics=[], sleepTimer=null, userId=0, localMap=new Map();
+let apiBase=apiSetting.replace(/\/$/,''), sessionCookie=session.getItem('mio_netease_cookie')||'', searchType=1, current=null, queue=[], queueIndex=-1, mode=0, qrTimer=null, qrKey='', lyrics=[], sleepTimer=null, userId=0, localMap=new Map(), songMap=new Map();
 const audio=$('audio');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const imgFallback='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"%3E%3Crect width="80" height="80" rx="12" fill="%232b2931"/%3E%3Ctext x="40" y="53" text-anchor="middle" fill="%23c9a9e8" font-size="38"%3E♪%3C/text%3E%3C/svg%3E';
@@ -28,7 +28,7 @@ async function api(path,opts={}){
  if(code&&![200,800,801,802,803].includes(code))throw Error(data.message||data.msg||'接口暂不可用');
  return data;
 }
-function rows(id,items,kind='song'){const root=$(id);if(!items?.length){root.innerHTML='<div class="empty">暂时没有内容</div>';return}root.innerHTML=items.map((x,i)=>kind==='playlist'?'<button class="playlist-card" data-playlist="'+esc(x.id)+'"><img src="'+esc(x.coverImgUrl||x.picUrl||imgFallback)+'"><span>'+esc(x.name)+'</span></button>':'<div class="track"><span class="num">'+(i+1)+'</span><img class="cover-sm" src="'+esc(x.al?.picUrl||x.album?.picUrl||x.cover||imgFallback)+'" onerror="this.src=\''+imgFallback+'\'"><div class="meta"><b>'+esc(x.name||x.title)+'</b><small>'+esc((x.ar||x.artists||[]).map(a=>a.name).join(' / ')||x.artist||'未知歌手')+'</small></div><button data-add="'+esc(x.id)+'" title="加入队列">＋</button><button data-song="'+esc(x.id)+'" title="播放">▶</button></div>').join('')}
+function rows(id,items,kind='song'){const root=$(id);if(!items?.length){root.innerHTML='<div class="empty">暂时没有内容</div>';return}if(kind!=='playlist')items.forEach(x=>{if(x?.id!=null)songMap.set(String(x.id),x)});root.innerHTML=items.map((x,i)=>kind==='playlist'?'<button class="playlist-card" data-playlist="'+esc(x.id)+'"><img src="'+esc(x.coverImgUrl||x.picUrl||imgFallback)+'"><span>'+esc(x.name)+'</span></button>':'<div class="track"><span class="num">'+(i+1)+'</span><img class="cover-sm" src="'+esc(x.al?.picUrl||x.album?.picUrl||x.cover||imgFallback)+'" onerror="this.src=\''+imgFallback+'\'"><div class="meta"><b>'+esc(x.name||x.title)+'</b><small>'+esc((x.ar||x.artists||[]).map(a=>a.name).join(' / ')||x.artist||'未知歌手')+'</small></div><button data-add="'+esc(x.id)+'" title="加入队列">＋</button><button data-song="'+esc(x.id)+'" title="播放">▶</button></div>').join('')}
 function show(view){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+view));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view))}
 async function search(q){
  if(!q.trim())return;
@@ -54,7 +54,7 @@ async function openEntity(type,id){
    $('playlistHero').innerHTML='<img src="'+esc(artist.picUrl||imgFallback)+'"><div><h2>'+esc(artist.name||'歌手')+'</h2><p>热门歌曲</p></div>';
    rows('playlistTracks',d.songs||[]);
   }
-  $('playAll').onclick=()=>{const first=$('playlistTracks').querySelector('[data-song]');if(first)playSong(first.dataset.song)};
+  $('playAll').onclick=()=>{queue=d.songs||[];queueIndex=0;if(queue[0])startSong(queue[0])};
   show('playlist');
  }catch(e){alert('内容加载失败：'+e.message)}
 }
@@ -70,7 +70,7 @@ async function checkQr(){try{let d=await api('/login/qr/check?key='+encodeURICom
 async function loadAccount(){try{let d=await api('/login/status');let profile=d.data?.profile||d.data?.account||d.profile;userId=profile?.userId||profile?.user_id||d.data?.account?.id||0;if(profile){$('accountBtn').textContent=profile.nickname||'已登录';$('profile').innerHTML='<div class="disc">♪</div><div><b>'+esc(profile.nickname||'网易云用户')+'</b><p>网易云音乐账号已连接</p></div>'}await syncPlaylists()}catch(e){$('profile').innerHTML='<div class="disc">♪</div><div><b>账号状态暂不可用</b><p>'+esc(e.message)+'</p></div>'}}
 async function syncPlaylists(){try{let d=await api('/user/playlist?uid='+encodeURIComponent(userId||0)+'&limit=100');let list=d.playlist||d.data?.playlist||[];rows('libraryList',list,'playlist');if(!list.length)$('libraryList').innerHTML='<div class="empty">暂未获取到歌单</div>'}catch(e){$('libraryList').innerHTML='<div class="empty">歌单同步失败：'+esc(e.message)+'</div>'}}
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>show(t.dataset.view));
-document.addEventListener('click',e=>{let entity=e.target.closest('[data-entity]');if(entity)openEntity(entity.dataset.entity,entity.dataset.id);let s=e.target.closest('[data-song]');if(s)playSong(s.dataset.song);let a=e.target.closest('[data-add]');if(a){let id=a.dataset.add;api('/song/detail?ids='+id).then(d=>{let song=d.songs?.[0];if(song)queue.push(song)}).catch(()=>{})}let p=e.target.closest('[data-playlist]');if(p)openPlaylist(p.dataset.playlist)});
+document.addEventListener('click',e=>{let entity=e.target.closest('[data-entity]');if(entity)openEntity(entity.dataset.entity,entity.dataset.id);let s=e.target.closest('[data-song]');if(s){const listRoot=s.closest('.track-list');const buttons=listRoot?[...listRoot.querySelectorAll('[data-song]')]:[s];const nextQueue=buttons.map(b=>songMap.get(String(b.dataset.song))).filter(Boolean);if(nextQueue.length){queue=nextQueue;queueIndex=Math.max(0,buttons.indexOf(s))}playSong(s.dataset.song,queue)}let a=e.target.closest('[data-add]');if(a){let id=a.dataset.add;api('/song/detail?ids='+id).then(d=>{let song=d.songs?.[0];if(song)queue.push(song)}).catch(()=>{})}let p=e.target.closest('[data-playlist]');if(p)openPlaylist(p.dataset.playlist)});
 $('searchForm').onsubmit=e=>{e.preventDefault();search($('searchInput').value).catch(x=>alert(x.message))};
 document.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{searchType=+b.dataset.type;document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));if($('searchInput').value)search($('searchInput').value)});
 $('heroLogin').onclick=$('accountBtn').onclick=()=>{$('loginDialog').showModal();loginQr()};$('refreshQr').onclick=loginQr;
@@ -83,7 +83,9 @@ $('localFiles').onchange=e=>{const files=[...e.target.files||[]];const songs=fil
 $('statsBtn').onclick=async()=>{try{const stats=JSON.parse(store.getItem('mio_netease_stats')||'{}');const ids=Object.keys(stats).filter(id=>!String(id).startsWith('local-')).sort((a,b)=>stats[b]-stats[a]).slice(0,50);if(!ids.length){rows('libraryList',[]);return}const d=await api('/song/detail?ids='+ids.join(','));const songs=(d.songs||[]).map(x=>({...x,name:x.name+' · 播放 '+stats[x.id]+' 次'}));rows('libraryList',songs)}catch(e){alert(e.message)}};
 $('logoutBtn').onclick=()=>{sessionCookie='';session.removeItem('mio_netease_cookie');userId=0;$('accountBtn').textContent='未登录';$('profile').innerHTML='<div class="disc">♪</div><div><b>尚未登录</b><p>已退出当前账号</p></div>';rows('libraryList',[])};
 $('volume').oninput=()=>{audio.volume=+$('volume').value};$('playToggle').onclick=()=>{if(audio.paused)audio.play();else audio.pause();$('playToggle').textContent=audio.paused?'▶':'Ⅱ'};
-audio.onended=()=>{if(mode===2){audio.currentTime=0;audio.play()}else{if(mode===1&&queue.length>1){let n=queueIndex;while(n===queueIndex)n=Math.floor(Math.random()*queue.length);queueIndex=n}else queueIndex++;if(queueIndex>=queue.length&&mode===0)return;if(queue[queueIndex])startSong(queue[queueIndex])}};
+audio.onended=()=>{if(mode===2){audio.currentTime=0;audio.play();return}if(mode===1&&queue.length>1){let n;do{n=Math.floor(Math.random()*queue.length)}while(n===queueIndex);queueIndex=n}else queueIndex++;if(queueIndex>=queue.length){if(mode===0)return;queueIndex=0}if(queue[queueIndex])startSong(queue[queueIndex])};
+$('prevTrack').onclick=()=>{if(!queue.length)return;queueIndex=(queueIndex-1+queue.length)%queue.length;startSong(queue[queueIndex])};
+$('nextTrack').onclick=()=>{if(!queue.length)return;if(mode===1&&queue.length>1){let n;do{n=Math.floor(Math.random()*queue.length)}while(n===queueIndex);queueIndex=n}else queueIndex=(queueIndex+1)%queue.length;startSong(queue[queueIndex])};
 audio.ontimeupdate=()=>{$('currentTime').textContent=fmt(audio.currentTime);$('duration').textContent=fmt(audio.duration);if(audio.duration)$('seek').value=audio.currentTime/audio.duration*1000};
 $('seek').oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*$('seek').value/1000};
 $('modeBtn').onclick=()=>{mode=(mode+1)%3;$('modeBtn').textContent=['顺序播放','随机播放','单曲循环'][mode]};
