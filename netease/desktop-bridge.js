@@ -6,6 +6,8 @@ function open(){if(overlay){overlay.style.display='block';document.documentEleme
 function install(){const grid=document.querySelector('#desktop-widgets');if(!grid||grid.querySelector('[data-go="netease"]'))return;const b=document.createElement('button');b.type='button';b.className='app home-app';b.dataset.go='netease';b.setAttribute('aria-label','打开网易云音乐');b.innerHTML='<i class="diary-icon">'+ICON+'</i><span>网易云</span>';grid.appendChild(b)}
 document.addEventListener('click',e=>{const b=e.target.closest('#desktop-widgets [data-go="netease"]');if(!b)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();open()},true);
 window.addEventListener('message',e=>{if(overlay&&e.source===overlay.querySelector('iframe')?.contentWindow&&e.origin===location.origin&&e.data?.type==='mio-netease-close')close()});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==overlay?.querySelector('iframe')?.contentWindow)return;if(e.data?.type==='mio-netease-share-track'&&e.data.pid){const pid=String(e.data.pid),message=String(e.data.message||'');const trigger=document.createElement('button');trigger.type='button';trigger.dataset.chat=pid;trigger.style.display='none';document.body.appendChild(trigger);trigger.click();trigger.remove();setTimeout(()=>{const input=document.getElementById('ta');if(input){input.value=message;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus()}},180)}});
+
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay)close()});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
 new MutationObserver(install).observe(document.documentElement,{childList:true,subtree:true});
