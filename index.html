@@ -5718,14 +5718,18 @@ const FV={ci:-1,pos:0};
 const fvCovers=()=>S.favCovers||(S.favCovers=[]);
 const fvMsgs=()=>S.msgFavs||(S.msgFavs=[]);
 const fvSlots=()=>Math.max(5,fvCovers().length);
-const fvKey=m=>(m.t||0)+'|'+String(m.content||'').slice(0,80)+'|'+(m.stk||'')+(m.image?String(m.image).slice(-40):'')+(m.audio?'a':'');
+const fvKey=m=>(m.t||0)+'|'+String(m.content||'').slice(0,80)+'|'+(m.stk||'')+'|'+(m.image?String(m.image).slice(-40):'')+'|'+(Array.isArray(m.images)?m.images.map(x=>String(x).slice(-40)).join(','):'')+(m.audio?'a':'');
 const fvFind=m=>fvMsgs().findIndex(f=>f.pid===cur&&f.k===fvKey(m));
 function fvImgSmall(src){return new Promise(r=>{if(!src||/^data:image\/gif/.test(src))return r(src);const im=new Image();im.onload=()=>{const k=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);try{r(c.toDataURL('image/jpeg',.8))}catch(e){r(src)}};im.onerror=()=>r(src);im.src=src})}
 async function fvMake(m){
-  const text=String(m.content||'').trim(),sk=m.stk&&S.stickers.find(x=>x.id===m.stk);let type='text',img='';
-  if(sk){type='stk';img=sk.src}else if(m.image){type='image';img=await fvImgSmall(m.image)}else if(m.audio)type='voice';
-  if(!text&&!img&&type!=='voice')return null;
-  return{id:uid(),pid:cur,role:m.role,type,text,img,t:m.t||0,k:fvKey(m),favAt:Date.now()}
+  const text=String(m.content||'').trim(),sk=m.stk&&S.stickers.find(x=>x.id===m.stk);
+  const sources=Array.isArray(m.images)&&m.images.length?m.images:(m.image?[m.image]:[]);
+  let type='text',img='',imgs=[];
+  if(sk){type='stk';img=sk.src}
+  else if(sources.length){type='image';imgs=await Promise.all(sources.map(src=>fvImgSmall(src)));img=imgs[0]||''}
+  else if(m.audio)type='voice';
+  if(!text&&!img&&!imgs.length&&type!=='voice')return null;
+  return{id:uid(),pid:cur,role:m.role,type,text,img,...(imgs.length>1?{imgs}:{}),t:m.t||0,k:fvKey(m),favAt:Date.now()}
 }
 async function fvToggle(m){
   const k=fvFind(m);
@@ -5750,7 +5754,10 @@ function fvHTML(){
     const u=who(f.role==='user'?'me':f.pid),d=new Date(f.t||f.favAt||Date.now()),dk=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(),first=dk!==prev;prev=dk;
     const ty=f.type||'text',nm=esc(u.name||'');let body;
     if(ty==='voice')body=`<div class="fv-blk"><i class="fv-pl"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></i><div><b>${nm}的语音</b><span>${esc(f.text||'语音消息')}</span></div></div>`;
-    else if(f.img)body=`<div class="fv-row"><img class="fv-th${ty==='stk'?' stk':''}" src="${esc(f.img)}" alt="">${f.text?`<div class="fv-tx">${esc(f.text)}</div>`:''}</div>`;
+    else if(f.img||Array.isArray(f.imgs)&&f.imgs.length){
+      const pics=Array.isArray(f.imgs)&&f.imgs.length?f.imgs:[f.img];
+      body=`<div class="fv-row"><div class="fv-photos">${pics.map((src,k)=>`<img class="fv-th${ty==='stk'?' stk':''}" data-fv-photo="${k}" src="${esc(src)}" alt="收藏照片 ${k+1}" loading="lazy" draggable="false">`).join('')}${pics.length>1?`<span class="fv-photo-count">${pics.length} 张照片</span>`:''}</div>${f.text?`<div class="fv-tx">${esc(f.text)}</div>`:''}</div>`;
+    }
     else body=`<div class="fv-tx">${esc(f.text)}</div>`;
     return`<div class="fv-item${first?' first':''}" data-fv-m="${esc(f.id)}"><div class="fv-d">${first?fvDay(f.t||f.favAt||Date.now()):''}</div><div class="fv-c">${body}<div class="fv-mt">${nm}${f.t?' · '+fvDate(f.t):''}</div></div></div>`}).join('');
   return`<div class="fv"><div class="fv-stage" id="fv-stage">${cards}</div><div class="fv-cap">已收藏 ${list.length} 条消息</div><div class="fv-list">${items||'<div class="empty">还没有收藏的消息<br>长按聊天里的消息，选择「收藏消息」</div>'}</div></div>`
@@ -5774,6 +5781,24 @@ function fvCardMenu(i){
     ...(fvSlots()>5?[{label:'删除这张卡面',run:()=>{pad();cv.splice(i,1);FV.ci=Math.max(0,Math.min(i,fvSlots()-1));save();rApp()}}]:[]),
     {label:'取消',run:()=>{}}])
 }
+function fvOpenGallery(f){
+  const pics=Array.isArray(f.imgs)&&f.imgs.length?f.imgs:(f.img?[f.img]:[]);
+  if(!pics.length)return;
+  let index=0;
+  const old=document.getElementById('fv-photo-gallery');if(old)old.remove();
+  const ov=document.createElement('div');ov.id='fv-photo-gallery';ov.className='fv-ov';
+  ov.innerHTML='<button type="button" class="fv-g-close" aria-label="关闭">×</button><span class="fv-g-count"></span><button type="button" class="fv-g-prev" aria-label="上一张">‹</button><img class="fv-g-img" alt="收藏照片"><button type="button" class="fv-g-next" aria-label="下一张">›</button>';
+  document.body.appendChild(ov);
+  const im=ov.querySelector('.fv-g-img'),count=ov.querySelector('.fv-g-count');
+  const paint=()=>{im.src=pics[index];count.textContent=(index+1)+' / '+pics.length;ov.querySelector('.fv-g-prev').hidden=index===0;ov.querySelector('.fv-g-next').hidden=index===pics.length-1};
+  const move=d=>{index=Math.max(0,Math.min(pics.length-1,index+d));paint()};
+  ov.querySelector('.fv-g-close').onclick=()=>ov.remove();
+  ov.querySelector('.fv-g-prev').onclick=()=>move(-1);ov.querySelector('.fv-g-next').onclick=()=>move(1);
+  ov.onclick=e=>{if(e.target===ov)ov.remove()};
+  let sx=0,sy=0;im.addEventListener('touchstart',e=>{if(e.touches.length===1){sx=e.touches[0].clientX;sy=e.touches[0].clientY}},{passive:true});
+  im.addEventListener('touchend',e=>{if(!sx)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.2)move(dx<0?1:-1);sx=0;sy=0},{passive:true});
+  paint();
+}
 function fvBind(root){
   const st=root.querySelector('#fv-stage');if(!st)return;
   const n=st.children.length;if(FV.ci<0)FV.ci=Math.floor((n-1)/2);FV.ci=Math.max(0,Math.min(FV.ci,n-1));FV.pos=FV.ci;fvLayout(st);
@@ -5786,8 +5811,16 @@ function fvBind(root){
     const c=e.target.closest&&e.target.closest('.fv-card');if(!c)return;const i=+c.dataset.fvI;
     if(i!==FV.ci){FV.ci=i;FV.pos=i;fvLayout(st)}else fvCardMenu(i)};
   st.onpointerup=end;st.onpointercancel=e=>{down=0;st.classList.remove('drag');FV.ci=Math.round(FV.pos);FV.pos=FV.ci;fvLayout(st)};
-  root.querySelectorAll('[data-fv-m]').forEach(el=>el.onclick=()=>{const f=fvMsgs().find(x=>x.id===el.dataset.fvM);if(!f)return;
-    showFeedSheet([...(f.img?[{label:'查看大图',run:()=>{const o=document.createElement('div');o.className='fv-ov';o.innerHTML='<img src="'+esc(f.img)+'" alt="">';o.onclick=()=>o.remove();document.body.appendChild(o)}}]:[]),...(f.text?[{label:'复制文字',run:()=>ofCopy(f.text)}]:[]),{label:'取消收藏',run:()=>{S.msgFavs=fvMsgs().filter(x=>x.id!==f.id);save();rApp();toast('已取消收藏')}},{label:'取消',run:()=>{}}])})
+  root.querySelectorAll('[data-fv-m]').forEach(el=>el.onclick=()=>{
+    const f=fvMsgs().find(x=>x.id===el.dataset.fvM);if(!f)return;
+    const pics=Array.isArray(f.imgs)&&f.imgs.length?f.imgs:(f.img?[f.img]:[]);
+    showFeedSheet([
+      ...(pics.length?[{label:pics.length>1?'查看全部照片（'+pics.length+'张）':'查看大图',run:()=>fvOpenGallery(f)}]:[]),
+      ...(f.text?[{label:'复制文字',run:()=>ofCopy(f.text)}]:[]),
+      {label:'取消收藏',run:()=>{S.msgFavs=fvMsgs().filter(x=>x.id!==f.id);save();rApp();toast('已取消收藏')}},
+      {label:'取消',run:()=>{}}
+    ])
+  })
 }
 
 /* app tabs */
@@ -14400,5 +14433,19 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 #msgs .r .m.image-msg.photo-bg-white .chat-photo-caption{color:#171717!important}
 </style>
 
+<style id="chat-favorites-multiphoto">
+.fv-photos{display:flex;flex-wrap:wrap;gap:5px;max-width:100%}
+.fv-photos .fv-th{width:min(27vw,104px);height:min(27vw,104px);object-fit:cover;border-radius:9px;display:block}
+.fv-photos .fv-th.stk{object-fit:contain}
+.fv-photo-count{align-self:flex-end;color:var(--sub);font-size:11px;padding:3px 5px}
+#fv-photo-gallery{position:fixed;inset:0;z-index:10080;background:rgba(0,0,0,.96);display:flex;align-items:center;justify-content:center}
+#fv-photo-gallery .fv-g-img{max-width:100vw;max-height:82vh;object-fit:contain;user-select:none;-webkit-user-drag:none}
+#fv-photo-gallery .fv-g-close,#fv-photo-gallery .fv-g-prev,#fv-photo-gallery .fv-g-next{position:absolute;border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:42px;height:42px;font-size:27px;display:grid;place-items:center}
+#fv-photo-gallery .fv-g-close{top:calc(env(safe-area-inset-top,0px) + 18px);right:18px}
+#fv-photo-gallery .fv-g-prev{left:12px;top:50%;transform:translateY(-50%)}
+#fv-photo-gallery .fv-g-next{right:12px;top:50%;transform:translateY(-50%)}
+#fv-photo-gallery .fv-g-prev[hidden],#fv-photo-gallery .fv-g-next[hidden]{display:none}
+#fv-photo-gallery .fv-g-count{position:absolute;top:calc(env(safe-area-inset-top,0px) + 26px);left:50%;transform:translateX(-50%);color:#fff;font-size:13px}
+</style>
 </body>
 </html>
