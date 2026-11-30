@@ -23,35 +23,40 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install HTML parser
+        run: npm install --no-save --no-package-lock parse5@7
+
       - name: Validate index.html scripts
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const vm = require('node:vm');
+          const parse5 = require('parse5');
 
           const html = fs.readFileSync('index.html', 'utf8');
-          const openingTags = [...html.matchAll(/<script\b[^>]*>/gi)];
-          const scriptBlocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+          const document = parse5.parse(html);
+          const scripts = [];
 
-          if (!openingTags.length) {
-            throw new Error('index.html contains no script tags.');
+          function visit(node) {
+            if (node.tagName === 'script') scripts.push(node);
+            for (const child of node.childNodes || []) visit(child);
+            if (node.content) visit(node.content);
           }
-          if (openingTags.length !== scriptBlocks.length) {
-            throw new Error('Unmatched script tags: ' + openingTags.length + ' opening, ' + scriptBlocks.length + ' closed.');
-          }
+          visit(document);
+
+          if (!scripts.length) throw new Error('index.html contains no script elements.');
 
           let checked = 0;
-          for (let i = 0; i < scriptBlocks.length; i++) {
-            const attrs = scriptBlocks[i][1];
-            const source = scriptBlocks[i][2];
-            const typeMatch = attrs.match(/\btype\s*=\s*["']?([^\s"'>]+)/i);
-            const type = (typeMatch && typeMatch[1] || '').toLowerCase();
+          for (let i = 0; i < scripts.length; i++) {
+            const attrs = Object.fromEntries((scripts[i].attrs || []).map(a => [a.name.toLowerCase(), a.value]));
+            const type = (attrs.type || '').toLowerCase();
+            const source = (scripts[i].childNodes || []).map(n => n.value || '').join('');
 
             if (/^(application\/(json|ld\+json)|importmap)$/.test(type)) {
               if (type !== 'importmap' && source.trim()) JSON.parse(source);
               continue;
             }
-            if (/\bsrc\s*=/.test(attrs) || !source.trim()) continue;
+            if (attrs.src || !source.trim()) continue;
 
             try {
               new vm.Script(source, { filename: 'index.html:inline-script-' + (i + 1) + '.js' });
@@ -65,7 +70,7 @@ jobs:
 
           if (process.exitCode) process.exit(process.exitCode);
           if (!checked) throw new Error('No inline JavaScript scripts were validated.');
-          console.log('Passed: ' + checked + ' inline JavaScript blocks parsed successfully; script tags are balanced.');
+          console.log('Passed: ' + checked + ' inline JavaScript blocks parsed successfully by an HTML5 parser.');
           NODE
 
       - name: Validate JSON configuration files
