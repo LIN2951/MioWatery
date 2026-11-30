@@ -8,9 +8,15 @@ function notify(msg){$('qrStatus').textContent=msg}
 async function api(path,opts={}){
  if(!apiBase)throw Error('请先设置网易云 API 服务地址');
  const url=new URL(apiBase+path);
- const isQrRoute=/\/login\/qr\/(?:key|create|check)(?:\?|$)/.test(path);
- if(sessionCookie&&!isQrRoute&&!/\/logout(?:\?|$)/.test(path))url.searchParams.set('cookie',sessionCookie);
- const res=await fetch(url.toString(),{credentials:'omit',...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});
+ const isQrRoute=/\\/login\\/qr\\/(?:key|create|check)(?:\\?|$)/.test(path);
+ const requestOptions={credentials:'omit',...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}};
+ if(sessionCookie&&!isQrRoute&&!/\\/logout(?:\\?|$)/.test(path)){
+  // Keep the account credential out of the URL and server access logs.
+  url.searchParams.set('timestamp',String(Date.now()));
+  requestOptions.method='POST';
+  requestOptions.body=JSON.stringify({cookie:sessionCookie});
+ }
+ const res=await fetch(url.toString(),requestOptions);
  if(!res.ok)throw Error('音乐服务请求失败：'+res.status);
  const data=await res.json();
  const code=Number(data.code??data.data?.code);
