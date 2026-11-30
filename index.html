@@ -5731,7 +5731,7 @@ async function fvMake(m){
   else if(sources.length){type='image';imgs=await Promise.all(sources.map(src=>fvImgSmall(src)));img=imgs[0]||''}
   else if(m.audio)type='voice';
   if(!text&&!img&&!imgs.length&&type!=='voice')return null;
-  return{id:uid(),pid:cur,role:m.role,type,text,img,...(imgs.length>1?{imgs}:{}),t:m.t||0,k:fvKey(m),favAt:Date.now()}
+  return{id:uid(),pid:cur,role:m.role,type,text,img,...(imgs.length>1?{imgs}:{}),...(m.audio?{audio:String(m.audio)}:{}),t:m.t||0,k:fvKey(m),favAt:Date.now()}
 }
 async function fvToggle(m){
   const k=fvFind(m);
@@ -5755,7 +5755,7 @@ function fvHTML(){
   const items=list.map(f=>{
     const u=who(f.role==='user'?'me':f.pid),d=new Date(f.t||f.favAt||Date.now()),dk=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(),first=dk!==prev;prev=dk;
     const ty=f.type||'text',nm=esc(u.name||'');let body;
-    if(ty==='voice')body=`<div class="fv-blk"><i class="fv-pl"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></i><div><b>${nm}的语音</b><span>${esc(f.text||'语音消息')}</span></div></div>`;
+    if(ty==='voice')body=`<div class="fv-blk"><button type="button" class="fv-pl" data-fv-audio="${esc(f.id)}" aria-label="播放语音"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></button><div><b>${nm}的语音</b><span>${esc(f.text||'语音消息')}</span></div></div>`;
     else if(f.img||Array.isArray(f.imgs)&&f.imgs.length){
       const pics=Array.isArray(f.imgs)&&f.imgs.length?f.imgs:[f.img];
       body=`<div class="fv-row"><div class="fv-photos">${pics.map((src,k)=>`<img class="fv-th${ty==='stk'?' stk':''}" data-fv-photo="${k}" src="${esc(src)}" alt="收藏照片 ${k+1}" loading="lazy" draggable="false">`).join('')}${pics.length>1?`<span class="fv-photo-count">${pics.length} 张照片</span>`:''}</div>${f.text?`<div class="fv-tx">${esc(f.text)}</div>`:''}</div>`;
@@ -5813,6 +5813,22 @@ function fvBind(root){
     const c=e.target.closest&&e.target.closest('.fv-card');if(!c)return;const i=+c.dataset.fvI;
     if(i!==FV.ci){FV.ci=i;FV.pos=i;fvLayout(st)}else fvCardMenu(i)};
   st.onpointerup=end;st.onpointercancel=e=>{down=0;st.classList.remove('drag');FV.ci=Math.round(FV.pos);FV.pos=FV.ci;fvLayout(st)};
+  root.querySelectorAll('[data-fv-audio]').forEach(btn=>btn.addEventListener('click',e=>{
+    e.preventDefault();e.stopPropagation();
+    const f=fvMsgs().find(x=>x.id===btn.dataset.fvAudio),src=String(f&&f.audio||'');
+    if(!/^(data:audio\\/|blob:|https?:\\/\\/)/i.test(src))return toast('这条收藏语音没有可播放的音频');
+    if(window.__floatVoiceAudio&&window.__floatVoiceAudio.src===src&&!window.__floatVoiceAudio.paused){
+      window.__floatVoiceAudio.pause();btn.classList.remove('playing');return;
+    }
+    try{
+      if(window.__floatVoiceAudio){window.__floatVoiceAudio.pause();window.__floatVoiceAudio.currentTime=0;}
+      root.querySelectorAll('[data-fv-audio].playing').forEach(x=>x.classList.remove('playing'));
+      const audio=new Audio(src);window.__floatVoiceAudio=audio;btn.classList.add('playing');
+      audio.onended=()=>btn.classList.remove('playing');
+      audio.onerror=()=>{btn.classList.remove('playing');toast('这条收藏语音暂时无法播放')};
+      const p=audio.play();if(p&&p.catch)p.catch(()=>{btn.classList.remove('playing');toast('播放失败，请检查浏览器音频权限')});
+    }catch(_){btn.classList.remove('playing');toast('无法播放这条收藏语音')}
+  }));
   root.querySelectorAll('[data-fv-m]').forEach(el=>el.onclick=()=>{
     const f=fvMsgs().find(x=>x.id===el.dataset.fvM);if(!f)return;
     const pics=Array.isArray(f.imgs)&&f.imgs.length?f.imgs:(f.img?[f.img]:[]);
@@ -14218,7 +14234,7 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 .fv-mt{font-size:11px;color:#8e8e93;margin-top:6px}
 .fv-blk{display:flex;gap:10px;align-items:center;background:#f3f3f3;padding:10px 12px}
 [data-theme=dark] .fv-blk{background:#1c1c1e}
-.fv-pl{width:42px;height:42px;border-radius:50%;background:rgba(128,128,128,.28);display:grid;place-items:center;flex:none}
+.fv-pl{width:42px;height:42px;border:0;padding:0;border-radius:50%;background:rgba(128,128,128,.28);display:grid;place-items:center;flex:none;cursor:pointer}.fv-pl.playing{background:var(--ink,#111)}
 .fv-pl svg{width:18px;height:18px;fill:#fff}
 .fv-blk>div{min-width:0}.fv-blk b{display:block;font-size:14px;font-weight:600}
 .fv-blk span{display:block;font-size:13px;color:#8e8e93;margin-top:2px;overflow-wrap:anywhere}
