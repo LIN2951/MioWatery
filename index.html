@@ -3359,7 +3359,40 @@ function xsjChatExport(pid,fmt){
   const z=n=>String(n).padStart(2,'0'),ft=t=>{if(!t)return'';const d=new Date(t);return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())};
   const rows=msgs.map(m=>{const tx=esc(String(m.content||'')).replace(/\n/g,'<br>');if(m.narr)return'<div class="n">'+tx+'</div>';const me=m.role==='user',q=m.quote&&m.quote.text?'<div class="q">'+esc(m.quote.text)+'</div>':'',im=(typeof m.image==='string'&&m.image.indexOf('data:image')===0)?'<img src="'+m.image.replace(/"/g,'%22')+'">':'';return'<div class="r '+(me?'me':'ta')+'"><div class="b">'+q+im+tx+'</div><div class="t">'+esc(ft(m.t))+'</div></div>'});
   const css='body{margin:0;background:#f4f4f5;color:#111;font:15px/1.6 -apple-system,"PingFang SC",sans-serif}main{max-width:640px;margin:0 auto;padding:20px 14px 60px}h1{font-size:18px;margin:0 0 4px}.s{color:#888;font-size:12px;margin-bottom:18px}.r{display:flex;flex-direction:column;margin:10px 0}.r.me{align-items:flex-end}.r.ta{align-items:flex-start}.b{max-width:82%;padding:9px 13px;border-radius:16px;word-break:break-word}.me .b{background:#111;color:#fff}.ta .b{background:#fff;border:1px solid #e4e4e7}.b img{max-width:100%;border-radius:10px;display:block;margin-bottom:6px}.q{font-size:12px;opacity:.6;border-left:2px solid currentColor;padding-left:8px;margin-bottom:6px}.t{font-size:11px;color:#999;margin:2px 6px}.n{text-align:center;color:#888;font-size:13px;font-style:italic;margin:12px 20px}@media(prefers-color-scheme:dark){body{background:#000;color:#eee}.ta .b{background:#1c1c1e;border-color:#2c2c2e}.me .b{background:#eee;color:#111}}';
-  const html='<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(name)+' 聊天记录</title><style>'+css+'</style></head><body><main><h1>'+esc(name)+'</h1><div class="s">导出于 '+stamp+' · 共 '+msgs.length+' 条</div>'+rows.join('')+'</main><script type="application/json" id="xsj-data">'+json.replace(/</g,'\\u003c')+'<\/script>\n</body></html>';
+  const html='<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(name)+' 聊天记录</title><style>'+css+'</style></head><body><main><h1>'+esc(name)+'</h1><div class="s">导出于 '+stamp+' · 共 '+msgs.length+' 条</div>'+rows.join('')+'</main><script type="application/json" id="xsj-data">'+json.replace(/</g,'\\u003c')+'<\/script>\n
+<style id="persona-media-photo-slots">
+.persona-media-wrap{margin:14px 16px}
+.persona-media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.persona-media-slot{position:relative;cursor:pointer;touch-action:manipulation}
+.persona-media-slot .persona-media-delete{position:absolute;right:0;top:0;width:42px;height:42px;border:0;border-radius:0;background:transparent!important;color:transparent!important;opacity:0;z-index:5;padding:0}
+.persona-media-slot .persona-media-delete:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+</style>
+<script id="persona-media-photo-slots-bind">
+(function(){
+  if(window.__personaMediaPhotoSlotsBound)return;
+  window.__personaMediaPhotoSlotsBound=true;
+  document.addEventListener('click',function(e){
+    const slot=e.target&&e.target.closest&&e.target.closest('[data-persona-media-slot]');
+    if(!slot)return;
+    e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+    const id=slot.dataset.personaMediaSlot,index=Number(slot.dataset.slot),p=typeof P==='function'?P(id):null;
+    if(!p||!Number.isInteger(index)||index<0||index>1)return;
+    const pics=Array.isArray(p.mediaPhotos)?p.mediaPhotos:(p.mediaPhotos=[]);
+    if(e.target.closest('[data-persona-media-delete]')){
+      pics[index]='';p.mediaPhotos=pics.slice(0,2);save();
+      if(typeof rProf==='function'&&window.PID===id)rProf();else if(typeof rApp==='function')rApp();
+      return;
+    }
+    pickImage(function(src){
+      const live=typeof P==='function'?P(id):null;if(!live)return;
+      const arr=Array.isArray(live.mediaPhotos)?live.mediaPhotos:(live.mediaPhotos=[]);
+      arr[index]=src;live.mediaPhotos=arr.slice(0,2);save();
+      if(typeof rProf==='function'&&window.PID===id)rProf();else if(typeof rApp==='function')rApp();
+    });
+  },true);
+})();
+</script>
+</body></html>';
   xsjDl(new Blob([html],{type:'text/html'}),safe+'-聊天记录-'+stamp+'.html');
 }
 function xsjChatImport(pid){
@@ -3858,9 +3891,14 @@ let profileTab='posts';
 function profileSlots(){
   return `<div style="margin:14px 16px"><div class="decor-grid">${[0,1].map(i=>{const im=S.postDecorations[i];return `<div class="decor-img" data-decor-slot="${i}" role="button" aria-label="${im?'更换图片':'添加图片'}">${im?`<img src="${esc(im)}" alt="装饰图片">`:''}${im?`<button data-decor-del="${i}" aria-label="删除图片">×</button>`:''}</div>`}).join('')}</div></div>`
 }
+function personaMediaSlots(id){
+  const p=P(id);if(!p)return '<div class="empty">资料不存在</div>';
+  const pics=Array.isArray(p.mediaPhotos)?p.mediaPhotos:[];
+  return `<div class="persona-media-wrap"><div class="decor-grid persona-media-grid">${[0,1].map(i=>`<div class="decor-img persona-media-slot" data-persona-media-slot="${esc(id)}" data-slot="${i}" role="button" aria-label="${pics[i]?'更换照片':'上传照片'}">${pics[i]?`<img src="${esc(pics[i])}" alt="资料照片 ${i+1}" draggable="false">` : ''}${pics[i]?`<button type="button" class="persona-media-delete" data-persona-media-delete="1" aria-label="删除照片"></button>`:''}</div>`).join('')}</div></div>`
+}
 function profileTabContent(id,ps){
   if(profileTab==='posts')return (ps.map(o=>post(o)).join('')||'<div class="empty">还没有帖子</div>')+profileSlots();
-  if(profileTab==='media')return id==='me'?avLibHTML():profileSlots();
+  if(profileTab==='media')return id==='me'?avLibHTML():personaMediaSlots(id);
   if(profileTab==='stickers')return stickerManagerHTML('profile');
   if(profileTab==='replies')return '<div class="empty">还没有回复</div>';
   return '<div class="empty">还没有转发</div>';
