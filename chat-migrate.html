@@ -42,11 +42,11 @@ async function applyPack(pack){pack=parsePack(pack);const current=await readAll(
 if(location.hostname===OLD){$('source').hidden=false}
 else if(location.hostname===MAIN){$('target').hidden=false}
 else{$('other').hidden=false}
-let targetWindow=null,pendingPack=null,transferReady=false,transferDone=false;
+let targetWindow=null,pendingPack=null,payloadSent=false,transferDone=false;
 window.addEventListener('message',async e=>{
  if(location.hostname===OLD){
   if(e.origin!=='https://'+MAIN||e.source!==targetWindow)return;
-  if(e.data?.type==='MIO_MIGRATE_READY'&&pendingPack&&!transferDone){targetWindow.postMessage({type:'MIO_MIGRATE_PAYLOAD',payload:pendingPack},'https://'+MAIN);$('sourceStatus').textContent='已连接主网址，正在发送旧聊天记录……';}
+  if(e.data?.type==='MIO_MIGRATE_READY'&&pendingPack&&!transferDone&&!payloadSent){payloadSent=true;targetWindow.postMessage({type:'MIO_MIGRATE_PAYLOAD',payload:pendingPack},'https://'+MAIN);$('sourceStatus').textContent='已连接主网址，正在发送旧聊天记录……';}
   if(e.data?.type==='MIO_MIGRATE_RESULT'){transferDone=true;const c=e.data.counts||{};$('sourceStatus').textContent='合并成功！\n主网址当前会话：'+c.threads+'\n主网址消息总数：'+c.messages+'\n\n可以切回主网址并刷新 MioWatery。旧网址的原始聊天记录仍然保留。';$('sourceStatus').classList.add('ok')}
   if(e.data?.type==='MIO_MIGRATE_ERROR'){$('sourceStatus').textContent='主网址合并失败：'+(e.data.message||'未知错误')+'\n旧网址数据没有被删除。'}
  }else if(location.hostname===MAIN){
