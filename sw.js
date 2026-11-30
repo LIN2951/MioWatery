@@ -1,4 +1,4 @@
-/* 小手机 Service Worker：只负责系统通知，不做任何缓存，所以不会影响网页更新 */
+/* 小手机 Service Worker：处理系统通知并注入独立网易云桌面入口；不缓存资源，不影响网页文件更新。 */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
