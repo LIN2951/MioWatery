@@ -3380,14 +3380,14 @@ function xsjChatExport(pid,fmt){
     const pics=Array.isArray(p.mediaPhotos)?p.mediaPhotos:(p.mediaPhotos=[]);
     if(e.target.closest('[data-persona-media-delete]')){
       pics[index]='';p.mediaPhotos=pics.slice(0,2);save();
-      if(typeof rProf==='function'&&window.PID===id)rProf();else if(typeof rApp==='function')rApp();
+      if(typeof rProf==='function'&&typeof PID!=='undefined'&&PID===id)rProf();else if(typeof rApp==='function')rApp();
       return;
     }
     pickImage(function(src){
       const live=typeof P==='function'?P(id):null;if(!live)return;
       const arr=Array.isArray(live.mediaPhotos)?live.mediaPhotos:(live.mediaPhotos=[]);
       arr[index]=src;live.mediaPhotos=arr.slice(0,2);save();
-      if(typeof rProf==='function'&&window.PID===id)rProf();else if(typeof rApp==='function')rApp();
+      if(typeof rProf==='function'&&typeof PID!=='undefined'&&PID===id)rProf();else if(typeof rApp==='function')rApp();
     });
   },true);
 })();
