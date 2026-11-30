@@ -3405,6 +3405,74 @@ function xsjChatExport(pid,fmt){
 .chat-audio-play .chat-audio-state{font-size:11px;opacity:.75}
 .chat-audio-play.playing .voice-arrow{opacity:.5}
 </style>
+
+<script id="chat-live-photo-restore-2026-11-30">
+(function(){
+  const readImage=file=>new Promise((resolve,reject)=>{
+    const r=new FileReader();r.onload=()=>typeof r.result==='string'&&r.result.startsWith('data:image/')?resolve(r.result):reject(new Error('图片格式无法读取'));r.onerror=()=>reject(r.error||new Error('图片读取失败'));r.onabort=()=>reject(new Error('图片读取已取消'));r.readAsDataURL(file);
+  });
+  async function extractLiveFrames(file){
+    const url=URL.createObjectURL(file),v=document.createElement('video');
+    v.preload='auto';v.muted=true;v.playsInline=true;v.src=url;
+    try{
+      await new Promise((resolve,reject)=>{v.onloadedmetadata=resolve;v.onerror=()=>reject(new Error('无法读取动态照片视频，请尝试从相册导出为视频后再发送'));setTimeout(()=>reject(new Error('读取动态照片超时')),12000)});
+      const dur=Number.isFinite(v.duration)&&v.duration>0?v.duration:1;
+      const times=[Math.min(.12,dur/3),dur/2,Math.max(.05,dur-.12)].filter((t,i,a)=>a.findIndex(x=>Math.abs(x-t)<.08)===i);
+      const frames=[];
+      for(const t of times){
+        await new Promise((resolve,reject)=>{const done=()=>{v.removeEventListener('seeked',done);resolve()};v.addEventListener('seeked',done);try{v.currentTime=t}catch(e){v.removeEventListener('seeked',done);reject(e)}setTimeout(()=>{v.removeEventListener('seeked',done);reject(new Error('动态照片帧提取超时'))},7000)});
+        const scale=Math.min(1,960/Math.max(v.videoWidth||1,v.videoHeight||1)),c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round((v.videoWidth||1)*scale));c.height=Math.max(1,Math.round((v.videoHeight||1)*scale));
+        const g=c.getContext('2d');if(!g)throw new Error('无法处理动态照片画面');g.drawImage(v,0,0,c.width,c.height);frames.push(c.toDataURL('image/jpeg',.82));
+      }
+      if(!frames.length)throw new Error('没有提取到动态照片画面');
+      return frames;
+    }finally{v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(url)}
+  }
+  window.openChatImagePicker=function(){
+    if(blkLocked(P(cur)))return blkDeny(P(cur));
+    const chatId=cur,profileId=S.activeUserProfile,chatMap=S.chats,history=chatMap[chatId]||(chatMap[chatId]=[]);
+    const ta=$('#ta'),caption=ta?ta.value.trim():'',quoteRef=pendingQuote&&pendingQuote.chat===chatId?pendingQuote:null;
+    const quoteData=quoteRef?{quote:{role:quoteRef.role,text:quoteRef.text,t:quoteRef.t}}:{};
+    const input=document.createElement('input');input.type='file';input.accept='image/*,video/quicktime,video/mp4,video/*';input.multiple=true;
+    input.style.cssText='position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(input);
+    let handled=false;const cleanup=()=>{if(input.isConnected)input.remove()};
+    input.addEventListener('change',async()=>{
+      if(handled)return;handled=true;const files=Array.from(input.files||[]);cleanup();if(!files.length)return;
+      const images=[],liveFrames=[];
+      try{
+        for(const file of files){
+          if(file.type&&file.type.startsWith('video/')){
+            const frames=await extractLiveFrames(file);liveFrames.push(...frames);images.push(frames[0]);
+          }else if(/^image\//i.test(file.type)||/\.(png|jpe?g|gif|webp|bmp|avif|heic|heif)$/i.test(file.name||'')){
+            images.push(await readImage(file));
+          }
+        }
+        if(!images.length)return toast('没有读取到可发送的照片');
+        if(S.activeUserProfile!==profileId||S.chats!==chatMap||chatMap[chatId]!==history)return toast('用户资料或聊天数据已切换，照片未发送，请重新选择');
+        history.push({role:'user',content:caption,images,t:Date.now(),...(liveFrames.length?{liveFrames,isLivePhoto:true}:{}),...quoteData});
+        if(quoteRef&&pendingQuote===quoteRef){pendingQuote=null;if(cur===chatId)renderQBar()}
+        if(cur===chatId&&ta&&ta.value.trim()===caption){ta.value='';ta.style.height='auto'}
+        save();if(cur===chatId)draw();
+        toast(liveFrames.length?'已发送动态照片，角色将结合多帧画面识别内容':'已发送 '+images.length+' 张照片');
+      }catch(err){toast('照片读取失败，未发送：'+(err&&err.message||'请重试'))}
+    },{once:true});
+    input.addEventListener('cancel',cleanup,{once:true});
+    try{input.click()}catch(e){cleanup();toast('无法打开相册，请重试')}
+  };
+  const oldBub=window.bub;
+  if(typeof oldBub==='function')window.bub=function(m,i,...args){
+    const out=oldBub(m,i,...args),row=out&&out.matches&&out.matches('.r')?out:(out&&out.closest?out.closest('.r'):null),el=row&&row.querySelector('.m');
+    if(el&&m&&m.liveFrames&&m.liveFrames.length&&!el.querySelector('.live-photo-tag')){
+      const tag=document.createElement('span');tag.className='live-photo-tag';tag.textContent='实况照片';el.insertBefore(tag,el.firstChild);
+    }
+    return out;
+  };
+})();
+</script>
+<style id="chat-live-photo-style-2026-11-30">
+.live-photo-tag{display:inline-flex;align-items:center;margin:0 0 6px;padding:2px 7px;border-radius:6px;background:rgba(128,128,128,.16);color:var(--sub);font-size:10px;line-height:1.5}
+</style>
 </body></html>';
   xsjDl(new Blob([html],{type:'text/html'}),safe+'-聊天记录-'+stamp+'.html');
 }
@@ -3842,7 +3910,7 @@ function build(p,h,split,opt){
   const rc=dailyRecall(cc);if(rc)tail+='\n\n'+rc;
   if(h&&h.length)tail+='\n\n'+TIME_RULE(h);
   tail=tail.trim();
-  const o=[],hs=h.slice(-((+cc.ctxN)||(chatPre(p.id)&&+chatPre(p.id).hist)||+S.cfg.hist||30)).filter(m=>!banBad(m));hs.forEach((m,k)=>{const pm=hs[k-1],mk=!m.t?'':(!pm||!pm.t)?'['+tsAI(m.t)+']\n':(m.t-pm.t>=TS_GAP?tsMark(m.t,pm.t)+'\n':'');const l=o[o.length-1];if(l&&l.role===m.role){const tx=mk+qc(m),ims=(Array.isArray(m.images)&&m.images.length?m.images:(m.image?[m.image]:[]));if(!ims.length&&!Array.isArray(l.content))l.content+='\n'+tx;else{const ps=Array.isArray(l.content)?l.content.slice():[{type:'text',text:String(l.content||'')}];if(ims.length){ps.push({type:'text',text:'\n'+(tx||'用户发送了'+ims.length+'张图片，请结合图片内容回复。')});ims.forEach(url=>ps.push({type:'image_url',image_url:{url}}))}else ps.push({type:'text',text:'\n'+tx});l.content=ps}}else{const own=(Array.isArray(m.images)&&m.images.length?m.images:(m.image?[m.image]:[]));const qr=m.quote&&m.quote.t?hs.find(q=>q&&q.t===m.quote.t&&q.role===m.quote.role&&!q.recalled):null;const qi=qr&&(Array.isArray(qr.images)&&qr.images.length?qr.images:(qr.image?[qr.image]:[]));const ims=(qi&&qi.length?qi:[]).concat(own);o.push({role:m.role,content:ims.length?[{type:'text',text:mk+(qc(m)||'用户发送了'+ims.length+'张图片，请结合图片内容回复。')},...ims.map(url=>({type:'image_url',image_url:{url}}))]:qc(m)})}});
+  const o=[],hs=h.slice(-((+cc.ctxN)||(chatPre(p.id)&&+chatPre(p.id).hist)||+S.cfg.hist||30)).filter(m=>!banBad(m));hs.forEach((m,k)=>{const pm=hs[k-1],mk=!m.t?'':(!pm||!pm.t)?'['+tsAI(m.t)+']\n':(m.t-pm.t>=TS_GAP?tsMark(m.t,pm.t)+'\n':'');const l=o[o.length-1];if(l&&l.role===m.role){const tx=mk+qc(m),ims=(Array.isArray(m.images)&&m.images.length?m.images:(m.image?[m.image]:[]));if(!ims.length&&!Array.isArray(l.content))l.content+='\n'+tx;else{const ps=Array.isArray(l.content)?l.content.slice():[{type:'text',text:String(l.content||'')}];if(ims.length){ps.push({type:'text',text:'\n'+(tx||'用户发送了'+ims.length+'张图片，请结合图片内容回复。')});ims.forEach(url=>ps.push({type:'image_url',image_url:{url}}))}else ps.push({type:'text',text:'\n'+tx});l.content=ps}}else{const own=(Array.isArray(m.images)&&m.images.length?m.images:(m.image?[m.image]:[])).concat(Array.isArray(m.liveFrames)?m.liveFrames:[]);const qr=m.quote&&m.quote.t?(S.chats[p.id]||[]).find(q=>q&&q.t===m.quote.t&&q.role===m.quote.role&&!q.recalled):null;const qi=qr&&(Array.isArray(qr.images)&&qr.images.length?qr.images:(qr.image?[qr.image]:[]));const ql=qr&&Array.isArray(qr.liveFrames)?qr.liveFrames:[];const ims=(qi&&qi.length?qi:[]).concat(ql,own);o.push({role:m.role,content:ims.length?[{type:'text',text:mk+(qc(m)||'用户发送了'+ims.length+'张图片，请结合图片内容回复。')},...ims.map(url=>({type:'image_url',image_url:{url}}))]:qc(m)})}});
   const out=[{role:'system',content:sys},...o];
   if(split){if(tail)out.push({role:'system',content:tail});return out}
   if(tail)out[0].content+='\n\n'+tail;return out;
@@ -6699,7 +6767,7 @@ function setQuote(m){pendingQuote={chat:cur,role:m.role,text:quoteText(m).replac
 function takeQuote(){const q=pendingQuote&&pendingQuote.chat===cur?{quote:{role:pendingQuote.role,text:pendingQuote.text,t:pendingQuote.t}}:{};pendingQuote=null;renderQBar();return q}
 function renderQBar(){const b=document.getElementById('qbar');if(!b)return;if(pendingQuote&&pendingQuote.chat!==cur)pendingQuote=null;if(!pendingQuote){b.classList.remove('on');b.innerHTML='';return}b.classList.add('on');b.innerHTML='<span class="qb-t">'+(pendingQuote.role==='user'?'引用我的消息：':'引用 '+esc((P(cur)||{}).name||'')+'：')+esc(pendingQuote.text)+'</span><button type="button" id="qb-x" aria-label="取消引用">×</button>';document.getElementById('qb-x').onclick=e=>{e.stopPropagation();pendingQuote=null;renderQBar()};const qbt=b.querySelector('.qb-t');if(qbt)qbt.onclick=()=>{if(pendingQuote)jumpToMsg(pendingQuote.t,pendingQuote.role,pendingQuote.text)}}
 function findQuote(h,sn){sn=String(sn||'').trim();if(sn.length<2)return{};for(let k=h.length-1;k>=0;k--){const x=h[k],c=(x.content||'').trim();if(x.recalled||!c)continue;if(c.includes(sn)||(c.length>=2&&sn.includes(c)))return{quote:{role:x.role,text:quoteText(x).replace(/\s+/g,' ').trim().slice(0,80),t:x.t||0}}}return{}}
-function qc(m){return (qc0(m)||'')+lkNote(m)}
+function qc(m){return (qc0(m)||'')+(m&&m.liveFrames&&m.liveFrames.length?'\n[实况照片：以下包含动态片段的多帧画面，请结合画面变化识别内容。]':'')+lkNote(m)}
 function qc0(m){if(m.narr)return '[旁白] '+(m.content||'');const c0=(m.audio&&m.role==='user'&&m.content)?'[用户发来一条语音消息（你听到的是TA的声音，不是文字），语音里说的是：「'+m.content+'」]':((m.images&&m.images.length>1)?'[用户发送了'+m.images.length+'张照片，请逐张观察并结合整组照片理解。]':m.content);if(m.quote&&m.quote.text&&m.role==='user')return '[用户引用了'+(m.quote.role==='user'?'用户自己':'你')+(m.quote.t?'在'+tsAI(m.quote.t):'')+'发的消息：「'+liveQuote(m.quote)+'」。被引用的是已经发出的旧消息，不是漏回；请针对TA现在说的内容回应，不要为回复时间道歉]\n'+(c0||'');return c0}
 function showRecalled(m){const me=m.role==='user',old=document.getElementById('rcv');if(old)old.remove();const sk=m.stk&&S.stickers.find(x=>x.id===m.stk);let body;if(sk)body='<img src="'+sk.src+'" alt="">';else if(m.image)body=(m.content?'<div class="rc-body">'+esc(m.content)+'</div>':'')+'<img src="'+m.image+'" alt="">';else body='<div class="rc-body">'+esc(m.content||'（空消息）')+'</div>';const d=document.createElement('div');d.id='rcv';d.innerHTML='<div><small>'+(me?'你':esc((P(cur)||{}).name||'对方'))+' 撤回的消息'+(m.t?' · '+hm(m.t):'')+'</small>'+body+'<button type="button">关闭</button></div>';d.onclick=e=>{if(e.target===d||e.target.tagName==='BUTTON')d.remove()};document.body.appendChild(d)}
 function recalledMenu(i){const h=S.chats[cur],m=h&&h[i];if(!m)return;showMsgMenu([[{label:'查看被撤回的内容',icon:'eye',run:()=>showRecalled(m)}],[{label:'删除这条撤回提示',icon:'trash',danger:1,run:()=>{h.splice(i,1);save();draw()}},{label:'删除以下',icon:'trash',danger:1,run:()=>deleteFromHere(i)}]])}
