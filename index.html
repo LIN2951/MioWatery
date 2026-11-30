@@ -10963,7 +10963,7 @@ function xkToChat(card,n){const th=card.th.slice(0,n||card.th.length);const c=XK
 /* ===== /心迹 ===== */
 /* ===== 仓库：作品上传 / 分区导入 / 各模块导出导入 ===== */
 const XR={};
-const XR_CATS=[['world','世界书'],['preset','预设'],['persona','人设'],['sticker','表情包'],['chat','聊天美化'],['voice','心声美化'],['offline','线下美化'],['other','其他']];
+const XR_CATS=[['world','世界书'],['preset','预设'],['persona','人设'],['sticker','表情包'],['chat','聊天美化'],['voice','心声美化'],['offline','线下美化'],['desktop','桌面美化'],['widget','小组件'],['other','其他']];
 const xrCatName=k=>(XR_CATS.find(c=>c[0]===k)||['','其他'])[1];
 const XR_TEXT=/\.(txt|md|markdown|json|css|html?|csv|xml|ya?ml|js|log|srt|text)$/i;
 const XR_MAX=3*1024*1024;
@@ -11108,6 +11108,16 @@ XR.offline={
  items(){return (ofS().presets||[]).map(x=>({id:x.id,name:x.name||'未命名',sub:(x.css||'').length+' 字'}))},
  pack(ids){return (ofS().presets||[]).filter(x=>ids.includes(x.id)).map(x=>xrFileOf(xrSafe(x.name)+'.css','text/css',x.css||''))},
  async unpack(t,base){if(xrParse(t))return{n:0,bad:'这是 JSON，不是 CSS'};const o=ofS();if((o.presets=o.presets||[]).some(x=>x.name===base&&x.css===t))return{n:0,skip:1};o.presets.push({id:uid(),name:String(base||'导入的美化').slice(0,16),css:t});save();return{n:1}}
+};
+XR.desktop={
+ items(){return [{id:'current',name:'当前桌面美化',sub:'壁纸 · 图标 · 小组件 · 摆放'}]},
+ pack(ids,title){if(!ids.includes('current'))return[];const p=dctBuild();p.name=String(title||'桌面美化').slice(0,40);return [xrFileOf(xrSafe(p.name)+'.json','application/json',JSON.stringify(p,null,1))]},
+ async unpack(t){const ok=dctImportText(t);return ok?{n:1}:{n:0,bad:'桌面美化包未导入或已取消'}}
+};
+XR.widget={
+ items(){return dcwD().wlib.map(x=>({id:x.id,name:x.name||'未命名组件',sub:dcwSz(x)}))},
+ pack(ids,title){const set=new Set(ids),widgets=dcwD().wlib.filter(x=>set.has(x.id)).map(x=>({name:x.name,html:x.html,css:x.css,js:x.js||'',h:x.h,wp:dcwWp(x)}));if(!widgets.length)return[];return [xrFileOf(xrSafe(title||'小手机组件')+'.json','application/json',JSON.stringify({app:'xsj-widgets',v:1,widgets},null,1))]},
+ async unpack(t){const n=dcwImportText(t);return n?{n}:{n:0,bad:'没有可导入的新组件'}}
 };
 
 async function xrStickerAtt(f){
@@ -11513,7 +11523,7 @@ function xrDetail(id){const w=RPO().works.find(x=>x.id===id),wrap=$('#v-repo .of
   try{toast('正在发布…');const r=await xrApi('/api/works',xrJsonOpt('POST',{title:w.title,author:w.author,cat:w.cat,desc:w.desc,poster:xrAlias(),files:w.files.map(f=>({name:f.name,mime:f.mime,enc:f.enc==='b'?'b':'t',data:f.data}))}));
    w.pub={id:r.id,token:r.token};save();ov.remove();xrDetail(w.id);toast('已发布到广场')}catch(e){toast('发布失败：'+e.message,4200)}};
  g('#xr-dd').onclick=async()=>{if(!confirm('从仓库删除「'+w.title+'」？'+(w.pub?'它在广场上的也会一起撤下。':'已经导入到应用里的内容不受影响。')))return;if(w.pub){try{await xrApi('/api/works/'+w.pub.id,{method:'DELETE',headers:{'X-Delete-Token':w.pub.token}})}catch(e){}}const R=RPO();R.works=R.works.filter(x=>x.id!==w.id);save();repoRender();toast('已删除')}}
-const XR_HINT={world:'支持 .json（世界书包 / 酒馆世界书）、.txt、.md、.docx',preset:'支持 .json 预设包，或纯文本（导入时选线上 / 线下）',persona:'支持 .json 人设包，或纯文本（导入时选角色 / 用户）',sticker:'推荐用「从本机已有内容选取」按分组打包（带描述词）；也可以直接添加多张图片，会自动压缩',chat:'.css 或 .txt 文件',voice:'.json 心声预设，或 .html 模板',offline:'.css 或 .txt 文件',other:'任意文件，每个不超过 3MB'};
+const XR_HINT={world:'支持 .json（世界书包 / 酒馆世界书）、.txt、.md、.docx',preset:'支持 .json 预设包，或纯文本（导入时选线上 / 线下）',persona:'支持 .json 人设包，或纯文本（导入时选角色 / 用户）',sticker:'推荐用「从本机已有内容选取」按分组打包（带描述词）；也可以直接添加多张图片，会自动压缩',chat:'.css 或 .txt 文件',voice:'.json 心声预设，或 .html 模板',offline:'.css 或 .txt 文件',desktop:'支持桌面美化包 .json，可直接导入壁纸、图标、组件和摆放位置',widget:'支持自定义小组件包 .json，可直接导入组件库',other:'任意文件，每个不超过 3MB'};
 function xrForm(w){const wrap=$('#v-repo .of-wrap');if(!wrap)return;const isNew=!w;
  const d=w?{title:w.title,author:w.author||'',cat:w.cat,desc:w.desc||'',files:w.files.map(f=>({...f}))}:{title:'',author:RPO().lastAuthor||'',cat:XRS.cat!=='all'?XRS.cat:'world',desc:'',files:[]};
  const ov=document.createElement('div');ov.className='of-ov';
