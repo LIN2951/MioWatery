@@ -45,16 +45,16 @@ async function search(q){
 }
 async function openEntity(type,id){
  try{
+  let tracks=[];
   if(type==='album'){
-   const d=await api('/album?id='+encodeURIComponent(id)), album=d.album||d;
+   const d=await api('/album?id='+encodeURIComponent(id)), album=d.album||d;tracks=d.songs||[];
    $('playlistHero').innerHTML='<img src="'+esc(album.picUrl||imgFallback)+'"><div><h2>'+esc(album.name||'专辑')+'</h2><p>'+esc(album.artist?.name||'')+'</p><small>专辑歌曲</small></div>';
-   rows('playlistTracks',d.songs||[]);
   }else{
-   const d=await api('/artist/top/song?id='+encodeURIComponent(id)), artist=d.artist||{};
+   const d=await api('/artist/top/song?id='+encodeURIComponent(id)), artist=d.artist||{};tracks=d.songs||[];
    $('playlistHero').innerHTML='<img src="'+esc(artist.picUrl||imgFallback)+'"><div><h2>'+esc(artist.name||'歌手')+'</h2><p>热门歌曲</p></div>';
-   rows('playlistTracks',d.songs||[]);
   }
-  $('playAll').onclick=()=>{queue=d.songs||[];queueIndex=0;if(queue[0])startSong(queue[0])};
+  rows('playlistTracks',tracks);
+  $('playAll').onclick=()=>{queue=tracks;queueIndex=0;if(queue[0])startSong(queue[0])};
   show('playlist');
  }catch(e){alert('内容加载失败：'+e.message)}
 }
