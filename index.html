@@ -6383,7 +6383,7 @@ function rProf(){
   function bindProfileContent(){
     if(profileTab==='stickers')renderStickerManager('profile');
     if(profileTab==='media'&&PID==='me')avLibBind(renderTab);
-    $('[data-persona-media-slot]').forEach(el=>el.onclick=e=>{
+    $$('[data-persona-media-slot]').forEach(el=>el.onclick=e=>{
       if(e.target.closest('[data-persona-media-delete]'))return;
       const id=el.dataset.personaMediaSlot,idx=Number(el.dataset.slot);
       if(!Number.isInteger(idx)||idx<0||idx>1||!P(id))return;
@@ -6393,7 +6393,7 @@ function rProf(){
         pics[idx]=src;p.mediaPhotos=pics;save();renderTab();
       });
     });
-    $('[data-persona-media-delete]').forEach(btn=>btn.onclick=e=>{
+    $$('[data-persona-media-delete]').forEach(btn=>btn.onclick=e=>{
       e.preventDefault();e.stopPropagation();
       const slot=btn.closest('[data-persona-media-slot]');if(!slot)return;
       const id=slot.dataset.personaMediaSlot,idx=Number(slot.dataset.slot),p=P(id);
