@@ -10,7 +10,7 @@ async function api(path,opts={}){
  const url=new URL(apiBase+path);
  const isQrRoute=/\/login\/qr\/(?:key|create|check)(?:\?|$)/.test(path);
  if(sessionCookie&&!isQrRoute&&!/\/logout(?:\?|$)/.test(path))url.searchParams.set('cookie',sessionCookie);
- const res=await fetch(url.toString(),{credentials:'include',...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});
+ const res=await fetch(url.toString(),{credentials:'omit',...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});
  if(!res.ok)throw Error('音乐服务请求失败：'+res.status);
  const data=await res.json();
  const code=Number(data.code??data.data?.code);
@@ -43,7 +43,7 @@ $('privateFm').onclick=async()=>{try{let d=await api('/personal_fm');let songs=d
 $('localMusicBtn').onclick=()=>$('localFiles').click();
 $('localFiles').onchange=e=>{const files=[...e.target.files||[]];const songs=files.map((file,i)=>{const id='local-'+Date.now()+'-'+i;const song={id,name:file.name.replace(/\.[^.]+$/,''),ar:[{name:'本地文件'}],localUrl:URL.createObjectURL(file)};localMap.set(String(id),song);return song});rows('libraryList',songs);queue=songs;queueIndex=-1};
 $('statsBtn').onclick=async()=>{try{const stats=JSON.parse(store.getItem('mio_netease_stats')||'{}');const ids=Object.keys(stats).filter(id=>!String(id).startsWith('local-')).sort((a,b)=>stats[b]-stats[a]).slice(0,50);if(!ids.length){rows('libraryList',[]);return}const d=await api('/song/detail?ids='+ids.join(','));const songs=(d.songs||[]).map(x=>({...x,name:x.name+' · 播放 '+stats[x.id]+' 次'}));rows('libraryList',songs)}catch(e){alert(e.message)}};
-$('logoutBtn').onclick=async()=>{try{await api('/logout')}catch{}sessionCookie='';session.removeItem('mio_netease_cookie');userId=0;$('avatar').textContent='未登录';$('profile').innerHTML='<div class="disc">♪</div><div><b>尚未登录</b><p>已退出当前账号</p></div>';rows('libraryList',[])};
+$('logoutBtn').onclick=()=>{sessionCookie='';session.removeItem('mio_netease_cookie');userId=0;$('avatar').textContent='未登录';$('profile').innerHTML='<div class="disc">♪</div><div><b>尚未登录</b><p>已退出当前账号</p></div>';rows('libraryList',[])};
 $('volume').oninput=()=>{audio.volume=+$('volume').value};$('playToggle').onclick=()=>{if(audio.paused)audio.play();else audio.pause();$('playToggle').textContent=audio.paused?'▶':'Ⅱ'};
 audio.onended=()=>{if(mode===2){audio.currentTime=0;audio.play()}else{if(mode===1&&queue.length>1){let n=queueIndex;while(n===queueIndex)n=Math.floor(Math.random()*queue.length);queueIndex=n}else queueIndex++;if(queueIndex>=queue.length&&mode===0)return;if(queue[queueIndex])startSong(queue[queueIndex])}};
 audio.ontimeupdate=()=>{$('currentTime').textContent=fmt(audio.currentTime);$('duration').textContent=fmt(audio.duration);if(audio.duration)$('seek').value=audio.currentTime/audio.duration*1000};
