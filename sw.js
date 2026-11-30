@@ -38,7 +38,13 @@ self.addEventListener('fetch', event => {
     if (!response.ok || !type.includes('text/html')) return response;
     const original = await response.clone().text();
     if (original.includes('/netease/desktop-bridge.js')) return response;
-    const injected = original.replace(/<\/body\s*>/i, '<script defer src="/netease/desktop-bridge.js"></script></body>');
+    const marker = '</body>';
+    const at = original.toLowerCase().lastIndexOf(marker);
+    if (at < 0) return response;
+    const bridgeResponse = await fetch(new URL('/netease/desktop-bridge.js', url));
+    if (!bridgeResponse.ok) return response;
+    const bridge = await bridgeResponse.text();
+    const injected = original.slice(0, at) + '<script>' + bridge + '</script>' + original.slice(at);
     if (injected === original) return response;
     const headers = new Headers(response.headers);
     headers.delete('content-length');
