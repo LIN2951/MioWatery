@@ -11,7 +11,7 @@
 - 前端使用网易云二维码登录接口。轮询 `/login/qr/check` 时每次附带时间戳，避免上游两分钟缓存导致状态长时间停留在“等待扫码”。
 - 登录成功后，前端只把网易云返回的登录 Cookie 放在当前标签页的 `sessionStorage`，不写入 `localStorage`；关闭标签页后该会话凭证自动清除。
 - 后续已登录 API 请求通过 HTTPS POST 请求体传递 `cookie`，URL 中不带登录凭证，避免凭证进入访问日志；请求另带时间戳隔离上游两分钟缓存。前端 Fetch 使用 `credentials: omit`，不依赖第三方 Cookie 或跨站 Cookie 持久化。
-- API 服务仍需为 `https://mio-watery-phone.vercel.app` 配置精确的 CORS 允许来源。由于请求不携带浏览器 Cookie 凭证，CORS 不需要开启 credentials；建议只允许主站和明确授权的预览域名。
+- 当前通过同一 Vercel 部署内的 `/api/netease/*` 路由访问后端，属于同源请求，不需要额外配置 CORS。若将 API 单独部署到其他域名，再为主站及明确授权的预览域名配置精确 CORS 来源。
 - Cookie 属于账号登录凭证。不要分享 API 服务地址与浏览器网络日志，不要把 Cookie 截图或粘贴给他人。登出会清除当前标签页保存的会话。
 
 ## 限制
