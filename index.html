@@ -3358,121 +3358,7 @@ function xsjChatExport(pid,fmt){
   const rows=msgs.map(m=>{const tx=esc(String(m.content||'')).replace(/\n/g,'<br>');if(m.narr)return'<div class="n">'+tx+'</div>';const me=m.role==='user',q=m.quote&&m.quote.text?'<div class="q">'+esc(m.quote.text)+'</div>':'',im=(typeof m.image==='string'&&m.image.indexOf('data:image')===0)?'<img src="'+m.image.replace(/"/g,'%22')+'">':'';return'<div class="r '+(me?'me':'ta')+'"><div class="b">'+q+im+tx+'</div><div class="t">'+esc(ft(m.t))+'</div></div>'});
   const css='body{margin:0;background:#f4f4f5;color:#111;font:15px/1.6 -apple-system,"PingFang SC",sans-serif}main{max-width:640px;margin:0 auto;padding:20px 14px 60px}h1{font-size:18px;margin:0 0 4px}.s{color:#888;font-size:12px;margin-bottom:18px}.r{display:flex;flex-direction:column;margin:10px 0}.r.me{align-items:flex-end}.r.ta{align-items:flex-start}.b{max-width:82%;padding:9px 13px;border-radius:16px;word-break:break-word}.me .b{background:#111;color:#fff}.ta .b{background:#fff;border:1px solid #e4e4e7}.b img{max-width:100%;border-radius:10px;display:block;margin-bottom:6px}.q{font-size:12px;opacity:.6;border-left:2px solid currentColor;padding-left:8px;margin-bottom:6px}.t{font-size:11px;color:#999;margin:2px 6px}.n{text-align:center;color:#888;font-size:13px;font-style:italic;margin:12px 20px}@media(prefers-color-scheme:dark){body{background:#000;color:#eee}.ta .b{background:#1c1c1e;border-color:#2c2c2e}.me .b{background:#eee;color:#111}}';
   const html='<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(name)+' 聊天记录</title><style>'+css+'</style></head><body><main><h1>'+esc(name)+'</h1><div class="s">导出于 '+stamp+' · 共 '+msgs.length+' 条</div>'+rows.join('')+'</main><script type="application/json" id="xsj-data">'+json.replace(/</g,'\\u003c')+'<\/script>
-<script id="chat-tools-restore-2026-11-30">
-(function(){
-  const baseBub=window.bub;
-  if(typeof baseBub==='function'){
-    window.bub=function(m,i,...args){
-      const out=baseBub(m,i,...args);
-      const row=out&&out.matches&&out.matches('.r')?out:(out&&out.closest?out.closest('.r'):null);
-      const el=row&&row.querySelector('.m');
-      if(row&&m&&m.pinned){
-        row.classList.add('chat-msg-pinned');
-        if(!row.querySelector('.chat-pinned-tag')){
-          const tag=document.createElement('span');tag.className='chat-pinned-tag';tag.textContent='置顶';
-          const col=row.querySelector('.col');if(col)col.insertBefore(tag,col.firstChild);
-        }
-      }
-      if(el&&m&&m.audio&&el.classList.contains('voice-msg')){
-        const src=String(m.audio),playable=/^(data:audio\/|blob:|https?:\/\/)/i.test(src);
-        el.innerHTML='<button type="button" class="voice-play chat-audio-play" aria-label="播放语音"><span class="voice-arrow" aria-hidden="true"></span><span class="voice-wave" aria-hidden="true">'+ '<i></i>'.repeat(9) +'</span><span class="chat-audio-state">播放</span></button><span class="voice-transcript">'+(typeof esc==='function'?esc(m.content||'语音消息'):String(m.content||'语音消息'))+'</span>';
-        const btn=el.querySelector('.chat-audio-play');
-        if(!playable){btn.disabled=true;btn.querySelector('.chat-audio-state').textContent='无音频';}
-        else btn.addEventListener('click',ev=>{
-          ev.preventDefault();ev.stopPropagation();
-          if(window.__floatVoiceAudio&&window.__floatVoiceAudio.src===src&&!window.__floatVoiceAudio.paused){
-            window.__floatVoiceAudio.pause();btn.classList.remove('playing');btn.querySelector('.chat-audio-state').textContent='播放';return;
-          }
-          try{
-            if(window.__floatVoiceAudio){window.__floatVoiceAudio.pause();window.__floatVoiceAudio.currentTime=0;}
-            const audio=new Audio(src);window.__floatVoiceAudio=audio;
-            document.querySelectorAll('.chat-audio-play.playing').forEach(x=>{x.classList.remove('playing');const st=x.querySelector('.chat-audio-state');if(st)st.textContent='播放'});
-            btn.classList.add('playing');btn.querySelector('.chat-audio-state').textContent='播放中';
-            audio.onended=()=>{btn.classList.remove('playing');btn.querySelector('.chat-audio-state').textContent='播放'};
-            audio.onerror=()=>{btn.classList.remove('playing');btn.querySelector('.chat-audio-state').textContent='无法播放';toast('这条语音暂时无法播放')};
-            const p=audio.play();if(p&&p.catch)p.catch(()=>{btn.classList.remove('playing');btn.querySelector('.chat-audio-state').textContent='播放';toast('播放失败，请检查浏览器音频权限')});
-          }catch(e){toast('无法播放这条语音')}
-        });
-      }
-      return out;
-    };
-  }
-})();
-</script>
-<style id="chat-tools-restore-style-2026-11-30">
-.chat-pinned-tag{display:inline-flex;align-items:center;gap:4px;margin:0 0 5px 2px;padding:2px 7px;border-radius:5px;background:var(--bg2,rgba(128,128,128,.13));color:var(--sub);font-size:10px;line-height:1.5}
-.chat-audio-play{display:inline-flex!important;align-items:center;gap:8px;min-width:112px}
-.chat-audio-play .chat-audio-state{font-size:11px;opacity:.75}
-.chat-audio-play.playing .voice-arrow{opacity:.5}
-</style>
 
-<script id="chat-live-photo-restore-2026-11-30">
-(function(){
-  const readImage=file=>new Promise((resolve,reject)=>{
-    const r=new FileReader();r.onload=()=>typeof r.result==='string'&&r.result.startsWith('data:image/')?resolve(r.result):reject(new Error('图片格式无法读取'));r.onerror=()=>reject(r.error||new Error('图片读取失败'));r.onabort=()=>reject(new Error('图片读取已取消'));r.readAsDataURL(file);
-  });
-  async function extractLiveFrames(file){
-    const url=URL.createObjectURL(file),v=document.createElement('video');
-    v.preload='auto';v.muted=true;v.playsInline=true;v.src=url;
-    try{
-      await new Promise((resolve,reject)=>{v.onloadedmetadata=resolve;v.onerror=()=>reject(new Error('无法读取动态照片视频，请尝试从相册导出为视频后再发送'));setTimeout(()=>reject(new Error('读取动态照片超时')),12000)});
-      const dur=Number.isFinite(v.duration)&&v.duration>0?v.duration:1;
-      const times=[Math.min(.12,dur/3),dur/2,Math.max(.05,dur-.12)].filter((t,i,a)=>a.findIndex(x=>Math.abs(x-t)<.08)===i);
-      const frames=[];
-      for(const t of times){
-        await new Promise((resolve,reject)=>{const done=()=>{v.removeEventListener('seeked',done);resolve()};v.addEventListener('seeked',done);try{v.currentTime=t}catch(e){v.removeEventListener('seeked',done);reject(e)}setTimeout(()=>{v.removeEventListener('seeked',done);reject(new Error('动态照片帧提取超时'))},7000)});
-        const scale=Math.min(1,960/Math.max(v.videoWidth||1,v.videoHeight||1)),c=document.createElement('canvas');
-        c.width=Math.max(1,Math.round((v.videoWidth||1)*scale));c.height=Math.max(1,Math.round((v.videoHeight||1)*scale));
-        const g=c.getContext('2d');if(!g)throw new Error('无法处理动态照片画面');g.drawImage(v,0,0,c.width,c.height);frames.push(c.toDataURL('image/jpeg',.82));
-      }
-      if(!frames.length)throw new Error('没有提取到动态照片画面');
-      return frames;
-    }finally{v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(url)}
-  }
-  window.openChatImagePicker=function(){
-    if(blkLocked(P(cur)))return blkDeny(P(cur));
-    const chatId=cur,profileId=S.activeUserProfile,chatMap=S.chats,history=chatMap[chatId]||(chatMap[chatId]=[]);
-    const ta=$('#ta'),caption=ta?ta.value.trim():'',quoteRef=pendingQuote&&pendingQuote.chat===chatId?pendingQuote:null;
-    const quoteData=quoteRef?{quote:{role:quoteRef.role,text:quoteRef.text,t:quoteRef.t}}:{};
-    const input=document.createElement('input');input.type='file';input.accept='image/*,video/quicktime,video/mp4,video/*';input.multiple=true;
-    input.style.cssText='position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(input);
-    let handled=false;const cleanup=()=>{if(input.isConnected)input.remove()};
-    input.addEventListener('change',async()=>{
-      if(handled)return;handled=true;const files=Array.from(input.files||[]);cleanup();if(!files.length)return;
-      const images=[],liveFrames=[];
-      try{
-        for(const file of files){
-          if(file.type&&file.type.startsWith('video/')){
-            const frames=await extractLiveFrames(file);liveFrames.push(...frames);images.push(frames[0]);
-          }else if(/^image\//i.test(file.type)||/\.(png|jpe?g|gif|webp|bmp|avif|heic|heif)$/i.test(file.name||'')){
-            images.push(await readImage(file));
-          }
-        }
-        if(!images.length)return toast('没有读取到可发送的照片');
-        if(S.activeUserProfile!==profileId||S.chats!==chatMap||chatMap[chatId]!==history)return toast('用户资料或聊天数据已切换，照片未发送，请重新选择');
-        history.push({role:'user',content:caption,images,t:Date.now(),...(liveFrames.length?{liveFrames,isLivePhoto:true}:{}),...quoteData});
-        if(quoteRef&&pendingQuote===quoteRef){pendingQuote=null;if(cur===chatId)renderQBar()}
-        if(cur===chatId&&ta&&ta.value.trim()===caption){ta.value='';ta.style.height='auto'}
-        save();if(cur===chatId)draw();
-        toast(liveFrames.length?'已发送动态照片，角色将结合多帧画面识别内容':'已发送 '+images.length+' 张照片');
-      }catch(err){toast('照片读取失败，未发送：'+(err&&err.message||'请重试'))}
-    },{once:true});
-    input.addEventListener('cancel',cleanup,{once:true});
-    try{input.click()}catch(e){cleanup();toast('无法打开相册，请重试')}
-  };
-  const oldBub=window.bub;
-  if(typeof oldBub==='function')window.bub=function(m,i,...args){
-    const out=oldBub(m,i,...args),row=out&&out.matches&&out.matches('.r')?out:(out&&out.closest?out.closest('.r'):null),el=row&&row.querySelector('.m');
-    if(el&&m&&m.liveFrames&&m.liveFrames.length&&!el.querySelector('.live-photo-tag')){
-      const tag=document.createElement('span');tag.className='live-photo-tag';tag.textContent='实况照片';el.insertBefore(tag,el.firstChild);
-    }
-    return out;
-  };
-})();
-</script>
-<style id="chat-live-photo-style-2026-11-30">
-.live-photo-tag{display:inline-flex;align-items:center;margin:0 0 6px;padding:2px 7px;border-radius:6px;background:rgba(128,128,128,.16);color:var(--sub);font-size:10px;line-height:1.5}
-</style>
 </body></html>';
   xsjDl(new Blob([html],{type:'text/html'}),safe+'-聊天记录-'+stamp+'.html');
 }
@@ -14585,6 +14471,121 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 #fv-photo-gallery .fv-g-next{right:12px;top:50%;transform:translateY(-50%)}
 #fv-photo-gallery .fv-g-prev[hidden],#fv-photo-gallery .fv-g-next[hidden]{display:none}
 #fv-photo-gallery .fv-g-count{position:absolute;top:calc(env(safe-area-inset-top,0px) + 26px);left:50%;transform:translateX(-50%);color:#fff;font-size:13px}
+</style>
+<script id="chat-tools-restore-2026-11-30">
+(function(){
+  const baseBub=window.bub;
+  if(typeof baseBub==='function'){
+    window.bub=function(m,i,...args){
+      const out=baseBub(m,i,...args);
+      const row=out&&out.matches&&out.matches('.r')?out:(out&&out.closest?out.closest('.r'):null);
+      const el=row&&row.querySelector('.m');
+      if(row&&m&&m.pinned){
+        row.classList.add('chat-msg-pinned');
+        if(!row.querySelector('.chat-pinned-tag')){
+          const tag=document.createElement('span');tag.className='chat-pinned-tag';tag.textContent='置顶';
+          const col=row.querySelector('.col');if(col)col.insertBefore(tag,col.firstChild);
+        }
+      }
+      if(el&&m&&m.audio&&el.classList.contains('voice-msg')){
+        const src=String(m.audio),playable=/^(data:audio\/|blob:|https?:\/\/)/i.test(src);
+        el.innerHTML='<button type="button" class="voice-play chat-audio-play" aria-label="播放语音"><span class="voice-arrow" aria-hidden="true"></span><span class="voice-wave" aria-hidden="true">'+ '<i></i>'.repeat(9) +'</span><span class="chat-audio-state">播放</span></button><span class="voice-transcript">'+(typeof esc==='function'?esc(m.content||'语音消息'):String(m.content||'语音消息'))+'</span>';
+        const btn=el.querySelector('.chat-audio-play');
+        if(!playable){btn.disabled=true;btn.querySelector('.chat-audio-state').textContent='无音频';}
+        else btn.addEventListener('click',ev=>{
+          ev.preventDefault();ev.stopPropagation();
+          if(window.__floatVoiceAudio&&window.__floatVoiceAudio.src===src&&!window.__floatVoiceAudio.paused){
+            window.__floatVoiceAudio.pause();btn.classList.remove('playing');btn.querySelector('.chat-audio-state').textContent='播放';return;
+          }
+          try{
+            if(window.__floatVoiceAudio){window.__floatVoiceAudio.pause();window.__floatVoiceAudio.currentTime=0;}
+            const audio=new Audio(src);window.__floatVoiceAudio=audio;
+            document.querySelectorAll('.chat-audio-play.playing').forEach(x=>{x.classList.remove('playing');const st=x.querySelector('.chat-audio-state');if(st)st.textContent='播放'});
+            btn.classList.add('playing');btn.querySelector('.chat-audio-state').textContent='播放中';
+            audio.onended=()=>{btn.classList.remove('playing');btn.querySelector('.chat-audio-state').textContent='播放'};
+            audio.onerror=()=>{btn.classList.remove('playing');btn.querySelector('.chat-audio-state').textContent='无法播放';toast('这条语音暂时无法播放')};
+            const p=audio.play();if(p&&p.catch)p.catch(()=>{btn.classList.remove('playing');btn.querySelector('.chat-audio-state').textContent='播放';toast('播放失败，请检查浏览器音频权限')});
+          }catch(e){toast('无法播放这条语音')}
+        });
+      }
+      return out;
+    };
+  }
+})();
+</script>
+<style id="chat-tools-restore-style-2026-11-30">
+.chat-pinned-tag{display:inline-flex;align-items:center;gap:4px;margin:0 0 5px 2px;padding:2px 7px;border-radius:5px;background:var(--bg2,rgba(128,128,128,.13));color:var(--sub);font-size:10px;line-height:1.5}
+.chat-audio-play{display:inline-flex!important;align-items:center;gap:8px;min-width:112px}
+.chat-audio-play .chat-audio-state{font-size:11px;opacity:.75}
+.chat-audio-play.playing .voice-arrow{opacity:.5}
+</style>
+
+<script id="chat-live-photo-restore-2026-11-30">
+(function(){
+  const readImage=file=>new Promise((resolve,reject)=>{
+    const r=new FileReader();r.onload=()=>typeof r.result==='string'&&r.result.startsWith('data:image/')?resolve(r.result):reject(new Error('图片格式无法读取'));r.onerror=()=>reject(r.error||new Error('图片读取失败'));r.onabort=()=>reject(new Error('图片读取已取消'));r.readAsDataURL(file);
+  });
+  async function extractLiveFrames(file){
+    const url=URL.createObjectURL(file),v=document.createElement('video');
+    v.preload='auto';v.muted=true;v.playsInline=true;v.src=url;
+    try{
+      await new Promise((resolve,reject)=>{v.onloadedmetadata=resolve;v.onerror=()=>reject(new Error('无法读取动态照片视频，请尝试从相册导出为视频后再发送'));setTimeout(()=>reject(new Error('读取动态照片超时')),12000)});
+      const dur=Number.isFinite(v.duration)&&v.duration>0?v.duration:1;
+      const times=[Math.min(.12,dur/3),dur/2,Math.max(.05,dur-.12)].filter((t,i,a)=>a.findIndex(x=>Math.abs(x-t)<.08)===i);
+      const frames=[];
+      for(const t of times){
+        await new Promise((resolve,reject)=>{const done=()=>{v.removeEventListener('seeked',done);resolve()};v.addEventListener('seeked',done);try{v.currentTime=t}catch(e){v.removeEventListener('seeked',done);reject(e)}setTimeout(()=>{v.removeEventListener('seeked',done);reject(new Error('动态照片帧提取超时'))},7000)});
+        const scale=Math.min(1,960/Math.max(v.videoWidth||1,v.videoHeight||1)),c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round((v.videoWidth||1)*scale));c.height=Math.max(1,Math.round((v.videoHeight||1)*scale));
+        const g=c.getContext('2d');if(!g)throw new Error('无法处理动态照片画面');g.drawImage(v,0,0,c.width,c.height);frames.push(c.toDataURL('image/jpeg',.82));
+      }
+      if(!frames.length)throw new Error('没有提取到动态照片画面');
+      return frames;
+    }finally{v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(url)}
+  }
+  window.openChatImagePicker=function(){
+    if(blkLocked(P(cur)))return blkDeny(P(cur));
+    const chatId=cur,profileId=S.activeUserProfile,chatMap=S.chats,history=chatMap[chatId]||(chatMap[chatId]=[]);
+    const ta=$('#ta'),caption=ta?ta.value.trim():'',quoteRef=pendingQuote&&pendingQuote.chat===chatId?pendingQuote:null;
+    const quoteData=quoteRef?{quote:{role:quoteRef.role,text:quoteRef.text,t:quoteRef.t}}:{};
+    const input=document.createElement('input');input.type='file';input.accept='image/*,video/quicktime,video/mp4,video/*';input.multiple=true;
+    input.style.cssText='position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(input);
+    let handled=false;const cleanup=()=>{if(input.isConnected)input.remove()};
+    input.addEventListener('change',async()=>{
+      if(handled)return;handled=true;const files=Array.from(input.files||[]);cleanup();if(!files.length)return;
+      const images=[],liveFrames=[];
+      try{
+        for(const file of files){
+          if(file.type&&file.type.startsWith('video/')){
+            const frames=await extractLiveFrames(file);liveFrames.push(...frames);images.push(frames[0]);
+          }else if(/^image\//i.test(file.type)||/\.(png|jpe?g|gif|webp|bmp|avif|heic|heif)$/i.test(file.name||'')){
+            images.push(await readImage(file));
+          }
+        }
+        if(!images.length)return toast('没有读取到可发送的照片');
+        if(S.activeUserProfile!==profileId||S.chats!==chatMap||chatMap[chatId]!==history)return toast('用户资料或聊天数据已切换，照片未发送，请重新选择');
+        history.push({role:'user',content:caption,images,t:Date.now(),...(liveFrames.length?{liveFrames,isLivePhoto:true}:{}),...quoteData});
+        if(quoteRef&&pendingQuote===quoteRef){pendingQuote=null;if(cur===chatId)renderQBar()}
+        if(cur===chatId&&ta&&ta.value.trim()===caption){ta.value='';ta.style.height='auto'}
+        save();if(cur===chatId)draw();
+        toast(liveFrames.length?'已发送动态照片，角色将结合多帧画面识别内容':'已发送 '+images.length+' 张照片');
+      }catch(err){toast('照片读取失败，未发送：'+(err&&err.message||'请重试'))}
+    },{once:true});
+    input.addEventListener('cancel',cleanup,{once:true});
+    try{input.click()}catch(e){cleanup();toast('无法打开相册，请重试')}
+  };
+  const oldBub=window.bub;
+  if(typeof oldBub==='function')window.bub=function(m,i,...args){
+    const out=oldBub(m,i,...args),row=out&&out.matches&&out.matches('.r')?out:(out&&out.closest?out.closest('.r'):null),el=row&&row.querySelector('.m');
+    if(el&&m&&m.liveFrames&&m.liveFrames.length&&!el.querySelector('.live-photo-tag')){
+      const tag=document.createElement('span');tag.className='live-photo-tag';tag.textContent='实况照片';el.insertBefore(tag,el.firstChild);
+    }
+    return out;
+  };
+})();
+</script>
+<style id="chat-live-photo-style-2026-11-30">
+.live-photo-tag{display:inline-flex;align-items:center;margin:0 0 6px;padding:2px 7px;border-radius:6px;background:rgba(128,128,128,.16);color:var(--sub);font-size:10px;line-height:1.5}
 </style>
 </body>
 </html>
