@@ -41,10 +41,9 @@ self.addEventListener('fetch', event => {
     const marker = '</body>';
     const at = original.toLowerCase().lastIndexOf(marker);
     if (at < 0) return response;
-    const bridgeResponse = await fetch(new URL('/netease/desktop-bridge.js', url));
-    if (!bridgeResponse.ok) return response;
-    const bridge = await bridgeResponse.text();
-    const injected = original.slice(0, at) + '<script>' + bridge + '</script>' + original.slice(at);
+    // Use a same-origin external script so strict CSP headers do not block inline code.
+    const bridgeTag = '<script src="/netease/desktop-bridge.js" defer></script>';
+    const injected = original.slice(0, at) + bridgeTag + original.slice(at);
     if (injected === original) return response;
     const headers = new Headers(response.headers);
     headers.delete('content-length');
