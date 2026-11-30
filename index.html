@@ -14323,5 +14323,82 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 </script>
 
 
+
+<script id="chat-restoration-2026-11-30">
+(function(){
+  try{
+    if(/Android/i.test(navigator.userAgent||'')){
+      const ta=document.getElementById('ta'),sp=document.getElementById('sp'),pm=document.getElementById('pm');
+      if(ta){
+        const closePanels=()=>{if(sp)sp.classList.remove('on');if(pm)pm.classList.remove('on')};
+        ta.addEventListener('pointerdown',()=>{
+          closePanels();
+          if(document.activeElement!==ta){try{ta.focus({preventScroll:true})}catch(_){ta.focus()}}
+        },true);
+        ta.addEventListener('touchstart',closePanels,{capture:true,passive:true});
+        ta.addEventListener('focus',closePanels,true);
+        ta.addEventListener('focusin',closePanels,true);
+      }
+    }
+  }catch(e){}
+  try{
+    const originalBub=bub;
+    bub=function(m,i,first,last){
+      const row=originalBub.apply(this,arguments);
+      try{
+        const pics=Array.isArray(m&&m.images)&&m.images.length?m.images:(m&&m.image?[m.image]:[]);
+        if(!row||!pics.length)return row;
+        const el=row.querySelector('.m');if(!el)return row;
+        el.classList.add('image-msg');
+        el.classList.toggle('photo-bg-black',m.photoBg==='black');
+        el.classList.toggle('photo-bg-white',m.photoBg==='white');
+        const caption=String(m.content||'').trim();
+        el.innerHTML=(caption?'<div class="chat-photo-caption">'+esc(caption)+'</div>':'')+
+          '<div class="chat-photo-stack">'+pics.map((src,k)=>
+            '<img class="chat-photo-thumb" data-photo-index="'+k+'" src="'+esc(src)+'" alt="聊天照片 '+(k+1)+'" loading="lazy" decoding="async" draggable="false">'
+          ).join('')+'</div>';
+      }catch(e){}
+      return row;
+    };
+  }catch(e){}
+  try{
+    photoMessageMenu=function(i,photoIndex){
+      const h=S.chats[cur],m=h&&h[i];
+      const pics=m&&(Array.isArray(m.images)&&m.images.length?m.images:(m.image?[m.image]:[]));
+      if(!m||m.role!=='user'||!pics||!Number.isInteger(photoIndex)||photoIndex<0||photoIndex>=pics.length)return;
+      const pid=cur,history=h;
+      const setBg=value=>{
+        if(cur!==pid||S.chats[pid]!==history||history[i]!==m)return toast('聊天对象已切换，未修改照片');
+        if(value)m.photoBg=value;else delete m.photoBg;
+        save();if(cur===pid)draw();
+      };
+      showMsgMenu([
+        [
+          {label:'设为我的头像',icon:'user',run:()=>setAvatarFromMessage(m,'me',photoIndex)},
+          {label:'设为角色头像',icon:'user',run:()=>setAvatarFromMessage(m,'role',photoIndex)},
+          {label:'下载照片',icon:'download',run:()=>openPhotoDownloadSheet(m)}
+        ],
+        [
+          {label:'照片背景：黑色',icon:'moon',run:()=>setBg('black')},
+          {label:'照片背景：白色',icon:'sun',run:()=>setBg('white')},
+          {label:'恢复默认背景',icon:'refresh',run:()=>setBg('')}
+        ],
+        [
+          {label:'删除这张照片',icon:'trash',danger:1,run:()=>{if(cur!==pid||S.chats[pid]!==history||history[i]!==m)return toast('聊天对象已切换，未删除照片');removePhotoFromMessage(i,photoIndex)}}
+        ]
+      ]);
+    };
+  }catch(e){}
+})();
+</script>
+<style id="chat-restoration-photo-background-2026-11-30">
+#msgs .r .m.image-msg.photo-bg-black{background:#111!important;color:#fff!important;padding:9px!important;border-radius:15px!important;box-shadow:0 2px 9px rgba(0,0,0,.12)!important}
+#msgs .r .m.image-msg.photo-bg-white{background:#fff!important;color:#171717!important;padding:9px!important;border-radius:15px!important;box-shadow:0 2px 9px rgba(0,0,0,.10)!important}
+#msgs .r .m.image-msg .chat-photo-stack{display:flex!important;flex-direction:column!important;gap:0!important;overflow:hidden!important;border-radius:10px!important}
+#msgs .r .m.image-msg .chat-photo-thumb{display:block!important;width:100%!important;max-width:100%!important;height:auto!important;object-fit:contain!important;user-select:none!important;-webkit-user-drag:none!important}
+#msgs .r .m.image-msg.photo-bg-black .chat-photo-caption{color:#fff!important}
+#msgs .r .m.image-msg.photo-bg-white .chat-photo-caption{color:#171717!important}
+</style>
+
 </body>
 </html>
