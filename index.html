@@ -6898,8 +6898,8 @@ function openChatImagePicker(){
  try{i.click()}catch(err){cleanup();toast('无法打开相册，请重试')}
 }
 
-$('#pm-image').onclick=openChatImagePicker;
-$('#chat-photo-direct').onclick=openChatImagePicker;
+$('#pm-image').onclick=()=>window.openChatImagePicker();
+$('#chat-photo-direct').onclick=()=>window.openChatImagePicker();
 function send(){
   const ta=$('#ta'),t=ta.value.trim();if(!t||busy)return;
   if(blkLocked(P(cur)))return blkDeny(P(cur));
