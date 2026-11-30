@@ -14436,8 +14436,9 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 <style id="chat-restoration-photo-background-2026-11-30">
 #msgs .r .m.image-msg.photo-bg-black{background:#111!important;color:#fff!important;padding:9px!important;border-radius:15px!important;box-shadow:0 2px 9px rgba(0,0,0,.12)!important}
 #msgs .r .m.image-msg.photo-bg-white{background:#fff!important;color:#171717!important;padding:9px!important;border-radius:15px!important;box-shadow:0 2px 9px rgba(0,0,0,.10)!important}
-#msgs .r .m.image-msg .chat-photo-stack{display:flex!important;flex-direction:column!important;gap:0!important;overflow:hidden!important;border-radius:10px!important}
-#msgs .r .m.image-msg .chat-photo-thumb{display:block!important;width:100%!important;max-width:100%!important;height:auto!important;object-fit:contain!important;user-select:none!important;-webkit-user-drag:none!important}
+#msgs .r .m.image-msg .chat-photo-stack{display:flex!important;flex-direction:row!important;gap:0!important;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory!important;scrollbar-width:none!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-x:contain!important;border-radius:10px!important;touch-action:pan-x pan-y!important}
+#msgs .r .m.image-msg .chat-photo-stack::-webkit-scrollbar{display:none!important}
+#msgs .r .m.image-msg .chat-photo-thumb{display:block!important;flex:0 0 100%!important;width:100%!important;max-width:100%!important;max-height:62vh!important;height:auto!important;object-fit:contain!important;scroll-snap-align:start!important;scroll-snap-stop:always!important;user-select:none!important;-webkit-user-drag:none!important}
 #msgs .r .m.image-msg.photo-bg-black .chat-photo-caption{color:#fff!important}
 #msgs .r .m.image-msg.photo-bg-white .chat-photo-caption{color:#171717!important}
 </style>
