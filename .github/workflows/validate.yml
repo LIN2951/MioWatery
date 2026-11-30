@@ -37,14 +37,15 @@ jobs:
             throw new Error('index.html contains no script tags.');
           }
           if (openingTags.length !== scriptBlocks.length) {
-            throw new Error(\`Unmatched script tags: \${openingTags.length} opening, \${scriptBlocks.length} closed.\`);
+            throw new Error('Unmatched script tags: ' + openingTags.length + ' opening, ' + scriptBlocks.length + ' closed.');
           }
 
           let checked = 0;
           for (let i = 0; i < scriptBlocks.length; i++) {
-            const [, attrs, source] = scriptBlocks[i];
+            const attrs = scriptBlocks[i][1];
+            const source = scriptBlocks[i][2];
             const typeMatch = attrs.match(/\btype\s*=\s*["']?([^\s"'>]+)/i);
-            const type = (typeMatch?.[1] || '').toLowerCase();
+            const type = (typeMatch && typeMatch[1] || '').toLowerCase();
 
             if (/^(application\/(json|ld\+json)|importmap)$/.test(type)) {
               if (type !== 'importmap' && source.trim()) JSON.parse(source);
@@ -53,10 +54,10 @@ jobs:
             if (/\bsrc\s*=/.test(attrs) || !source.trim()) continue;
 
             try {
-              new vm.Script(source, { filename: \`index.html:inline-script-\${i + 1}.js\` });
+              new vm.Script(source, { filename: 'index.html:inline-script-' + (i + 1) + '.js' });
               checked++;
             } catch (error) {
-              console.error(\`Inline script #\${i + 1} failed syntax validation:\`);
+              console.error('Inline script #' + (i + 1) + ' failed syntax validation:');
               console.error(error.stack || error);
               process.exitCode = 1;
             }
@@ -64,7 +65,7 @@ jobs:
 
           if (process.exitCode) process.exit(process.exitCode);
           if (!checked) throw new Error('No inline JavaScript scripts were validated.');
-          console.log(\`Passed: \${checked} inline JavaScript blocks parsed successfully; script tags are balanced.\`);
+          console.log('Passed: ' + checked + ' inline JavaScript blocks parsed successfully; script tags are balanced.');
           NODE
 
       - name: Validate JSON configuration files
@@ -74,6 +75,6 @@ jobs:
           for (const file of ['manifest.json']) {
             if (!fs.existsSync(file)) continue;
             JSON.parse(fs.readFileSync(file, 'utf8'));
-            console.log(\`Valid JSON: \${file}\`);
+            console.log('Valid JSON: ' + file);
           }
           NODE
