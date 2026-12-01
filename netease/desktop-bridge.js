@@ -123,7 +123,7 @@ function renderRecommendSearchResult(data){
   const actions=document.createElement('div');actions.className='mio-recommend-actions';
   [['enqueue','加入队列'],['next','下一首播放'],['play','播放']].forEach(([action,label])=>{
    const btn=document.createElement('button');btn.type='button';btn.textContent=label;
-   btn.addEventListener('click',()=>sendPlayerAction(song,action));actions.append(btn);
+   btn.addEventListener('click',()=>{const frame=getFrame();if(frame?.contentWindow&&activeMioChatId)frame.contentWindow.postMessage({type:'mio-netease-role-recommendation-picked',pid:activeMioChatId,track:song},location.origin);sendPlayerAction(song,action)});actions.append(btn);
   });
   row.append(name,artist,actions);results.append(row);
  });
