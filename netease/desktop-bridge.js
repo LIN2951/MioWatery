@@ -59,7 +59,7 @@ window.addEventListener('message',e=>{if(overlay&&e.source===getFrame()?.content
 window.addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==getFrame()?.contentWindow)return;
  const d=e.data||{};
- if(d.type==='mio-netease-playback-state'){renderCompanionPlaybackState(d);return}
+ if(d.type==='mio-netease-playback-clear'){document.getElementById('mio-netease-live-status')?.remove();return}if(d.type==='mio-netease-playback-state'){renderCompanionPlaybackState(d);return}
  if(!['mio-netease-share-track','mio-netease-ask-companion'].includes(d.type)||!d.pid)return;
  sendCompanionChatText(d.pid,d.message,d.type==='mio-netease-ask-companion');
 });
