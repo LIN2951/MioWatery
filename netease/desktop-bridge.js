@@ -30,12 +30,75 @@ function installChatPicker(){
 }
 function parseCard(text){const s=String(text||'');const lines=s.split(/\r?\n/);if(lines[0]!=='【网易云歌曲卡片】')return null;const get=k=>{const line=lines.find(x=>x.startsWith(k+'：'));return line?line.slice(k.length+1).trim():''};const id=get('网易云ID');if(!/^[0-9]+$/.test(id))return null;return{id,name:get('歌曲')||'未知歌曲',artist:get('歌手')||'未知歌手',position:get('播放位置'),lyric:get('当前歌词'),cover:get('封面')}}
 function decorateCards(){const root=document.getElementById('msgs');if(!root)return;root.querySelectorAll('.r .m').forEach(el=>{if(el.dataset.mioNeteaseCard==='1')return;const data=parseCard(el.textContent);if(!data)return;el.dataset.mioNeteaseCard='1';el.classList.add('mio-netease-card-host');el.textContent='';const card=document.createElement('div');card.className='mio-netease-card';const cover=document.createElement('img');cover.className='mio-netease-cover';cover.alt='';if(data.cover)cover.src=data.cover;cover.onerror=()=>{cover.removeAttribute('src');cover.classList.add('is-empty')};const body=document.createElement('div');body.className='mio-netease-card-body';const eyebrow=document.createElement('small');eyebrow.textContent='NETEASE MUSIC · 分享歌曲';const title=document.createElement('b');title.textContent=data.name;const artist=document.createElement('span');artist.textContent=data.artist;const meta=document.createElement('small');meta.textContent='播放至 '+(data.position||'0:00');body.append(eyebrow,title,artist,meta);card.append(cover,body);if(data.lyric){const lyric=document.createElement('p');lyric.className='mio-netease-lyric';lyric.textContent='“'+data.lyric+'”';card.append(lyric)}const actions=document.createElement('div');actions.className='mio-netease-actions';[['play','播放'],['enqueue','加入队列'],['next','下一首播放']].forEach(([action,label])=>{const btn=document.createElement('button');btn.type='button';btn.dataset.mioNeteaseAction=action;btn.textContent=label;actions.append(btn)});card.append(actions);el.append(card);el.dataset.mioNeteaseTrack=JSON.stringify(data)})}
-function installCardBridge(){if(document.getElementById('mio-netease-card-style'))return;const style=document.createElement('style');style.id='mio-netease-card-style';style.textContent='.mio-netease-card-host{display:block!important;max-width:min(320px,76vw)!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important}.mio-netease-card{display:grid;grid-template-columns:58px minmax(0,1fr);gap:9px;padding:10px;border:1px solid #34343b;border-radius:14px;background:#19191f;color:#f2f2f5;max-width:320px;text-align:left}.mio-netease-cover{width:58px;height:58px;object-fit:cover;border-radius:9px;background:#303039}.mio-netease-cover.is-empty{background:linear-gradient(135deg,#34343b,#17171b)}.mio-netease-card-body{min-width:0;display:flex;flex-direction:column;gap:3px;justify-content:center}.mio-netease-card-body small{font-size:10px;color:#a4a4ad}.mio-netease-card-body b{font-size:14px;overflow-wrap:anywhere}.mio-netease-card-body span{font-size:12px;color:#c4c4cc}.mio-netease-lyric{grid-column:1/-1;margin:0;color:#c9c9d0;font-size:12px;line-height:1.5}.mio-netease-actions{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}.mio-netease-actions button{border:1px solid #45454e;border-radius:999px;background:#24242b;color:#f3f3f5;padding:5px 9px;font-size:11px}.mio-netease-actions button:active{background:#3a3a45}';document.head.append(style)}
+function installCardBridge(){if(document.getElementById('mio-netease-card-style'))return;const style=document.createElement('style');style.id='mio-netease-card-style';style.textContent='.mio-netease-card-host{display:block!important;max-width:min(320px,76vw)!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important}.mio-netease-card{display:grid;grid-template-columns:58px minmax(0,1fr);gap:9px;padding:10px;border:1px solid #34343b;border-radius:14px;background:#19191f;color:#f2f2f5;max-width:320px;text-align:left}.mio-netease-cover{width:58px;height:58px;object-fit:cover;border-radius:9px;background:#303039}.mio-netease-cover.is-empty{background:linear-gradient(135deg,#34343b,#17171b)}.mio-netease-card-body{min-width:0;display:flex;flex-direction:column;gap:3px;justify-content:center}.mio-netease-card-body small{font-size:10px;color:#a4a4ad}.mio-netease-card-body b{font-size:14px;overflow-wrap:anywhere}.mio-netease-card-body span{font-size:12px;color:#c4c4cc}.mio-netease-lyric{grid-column:1/-1;margin:0;color:#c9c9d0;font-size:12px;line-height:1.5}.mio-netease-actions{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}.mio-netease-actions button{border:1px solid #45454e;border-radius:999px;background:#24242b;color:#f3f3f5;padding:5px 9px;font-size:11px}.mio-netease-actions button:active{background:#3a3a45}.mio-recommend-song-card{display:grid;gap:5px;margin:8px 0 10px 10px;padding:10px;max-width:min(320px,76vw);border:1px solid #3b3b44;border-radius:12px;background:#17171d;color:#f2f2f5;font-size:12px}.mio-recommend-song-card>small{color:#a7a7b0;font-size:10px}.mio-recommend-song-card>b{font-size:14px}.mio-recommend-song-card>span{color:#bdbdc6}.mio-recommend-song-card button{border:1px solid #484851;border-radius:999px;background:#292930;color:#eee;padding:5px 9px;font-size:11px}.mio-recommend-results{display:grid;gap:7px}.mio-recommend-result{display:grid;gap:4px;padding:8px;border:1px solid #34343c;border-radius:9px}.mio-recommend-result small{color:#aaa}.mio-recommend-actions{display:flex;gap:5px;flex-wrap:wrap}';document.head.append(style)}
 function sendPlayerAction(track,action){open();const frame=getFrame();if(!frame)return;const send=()=>frame.contentWindow?.postMessage({type:'mio-netease-card-action',action,track},location.origin);try{if(frame.contentDocument?.readyState==='complete')send();else frame.addEventListener('load',()=>setTimeout(send,80),{once:true})}catch{frame.addEventListener('load',()=>setTimeout(send,80),{once:true})}}
 document.addEventListener('click',e=>{const b=e.target.closest('#desktop-widgets [data-go="netease"]');if(!b)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();open()},true);
 window.addEventListener('message',e=>{if(overlay&&e.source===getFrame()?.contentWindow&&e.origin===location.origin&&e.data?.type==='mio-netease-close')close()});
 window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==getFrame()?.contentWindow)return;const d=e.data||{};if(!['mio-netease-share-track','mio-netease-ask-companion'].includes(d.type)||!d.pid)return;const pid=String(d.pid),message=String(d.message||'').slice(0,4000);if(!message)return;const trigger=document.createElement('button');trigger.type='button';trigger.dataset.chat=pid;trigger.style.display='none';document.body.appendChild(trigger);trigger.click();trigger.remove();setTimeout(()=>{const input=document.getElementById('ta'),send=document.getElementById('send');if(!input||!send)return;input.value=message;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();if(d.type==='mio-netease-ask-companion'){send.click();setTimeout(()=>send.click(),350)}},220)});
-const chat=document.getElementById('msgs');if(chat){installCardBridge();new MutationObserver(decorateCards).observe(chat,{childList:true,subtree:true,characterData:true});decorateCards();chat.addEventListener('click',e=>{const b=e.target.closest('[data-mio-netease-action]');if(!b)return;e.preventDefault();e.stopPropagation();const host=b.closest('[data-mio-netease-track]');if(!host)return;let track;try{track=JSON.parse(host.dataset.mioNeteaseTrack||'{}')}catch{return}sendPlayerAction(track,b.dataset.mioNeteaseAction)},true)}
+
+let mioRecommendSearchSeq=0;
+function extractRecommendedSong(text){
+ const source=String(text||'').replace(/\r/g,'');
+ const titleMatch=source.match(/(?:^|\n)\s*(?:[-*•]\s*)?(?:推荐歌曲|歌曲名|歌名)\s*[：:]\s*[《「『]?([^》」』\n]{1,80})[》」』]?\s*(?=\n|$)/i);
+ const artistMatch=source.match(/(?:^|\n)\s*(?:[-*•]\s*)?(?:歌手|演唱者|艺人)\s*[：:]\s*([^\n，,。；;]{1,80})/i);
+ if(titleMatch&&artistMatch){
+  const title=titleMatch[1].trim().replace(/[《》「」『』"]/g,'');
+  const artist=artistMatch[1].trim();
+  if(title&&artist&&!/^(不确定|未知|暂无|无)$/i.test(title+artist))return {title,artist,query:title+' '+artist};
+ }
+ const bracket=source.match(/《([^》\n]{1,80})》/);
+ const singer=source.match(/(?:歌手|演唱者|由)\s*[：:]\s*([^\n，,。；;]{1,80})/);
+ if(bracket&&singer){const title=bracket[1].trim(),artist=singer[1].trim();if(title&&artist)return {title,artist,query:title+' '+artist}}
+ return null;
+}
+function installRecommendSongCards(){
+ const root=document.getElementById('msgs');if(!root)return;
+ root.querySelectorAll('.l .m,.left .m,[data-message-role="assistant"] .m,[data-role="assistant"] .m').forEach(el=>{
+  const parsed=extractRecommendedSong(el.textContent||''),signature=parsed?parsed.query:'';
+  if(el.dataset.mioRecommendSignature===signature)return;
+  el.parentElement?.querySelectorAll(':scope > .mio-recommend-song-card').forEach(x=>x.remove());
+  el.dataset.mioRecommendSignature=signature;if(!parsed)return;
+  const card=document.createElement('section');card.className='mio-recommend-song-card';
+  const label=document.createElement('small');label.textContent='检测到角色推荐的歌曲';
+  const title=document.createElement('b');title.textContent=parsed.title;
+  const artist=document.createElement('span');artist.textContent='歌手：'+parsed.artist;
+  const search=document.createElement('button');search.type='button';search.textContent='在网易云查找';
+  const status=document.createElement('small');status.className='mio-recommend-status';status.textContent='核对候选版本后再播放';
+  const results=document.createElement('div');results.className='mio-recommend-results';
+  search.addEventListener('click',()=>{
+   const frame=getFrame();if(!frame){status.textContent='播放器尚未准备好';return}
+   const requestId='recommend-'+(++mioRecommendSearchSeq);
+   status.textContent='正在网易云搜索…';results.replaceChildren();search.disabled=true;open();
+   const send=()=>frame.contentWindow?.postMessage({type:'mio-netease-chat-search',requestId,query:parsed.query},location.origin);
+   try{if(frame.contentDocument?.readyState==='complete')send();else frame.addEventListener('load',()=>setTimeout(send,100),{once:true})}
+   catch{frame.addEventListener('load',()=>setTimeout(send,100),{once:true})}
+   card.dataset.mioRecommendRequest=requestId;
+  });
+  card.append(label,title,artist,search,status,results);el.insertAdjacentElement('afterend',card);
+ });
+}
+function renderRecommendSearchResult(data){
+ const card=[...document.querySelectorAll('.mio-recommend-song-card')].find(x=>x.dataset.mioRecommendRequest===String(data.requestId));
+ if(!card)return;
+ const status=card.querySelector('.mio-recommend-status'),results=card.querySelector('.mio-recommend-results'),search=card.querySelector('button');
+ if(search)search.disabled=false;
+ if(data.error){status.textContent='搜索失败：'+String(data.error);return}
+ const items=Array.isArray(data.results)?data.results:[];
+ status.textContent=items.length?'找到 '+items.length+' 个候选，请确认版本':'没有搜到匹配歌曲';results.replaceChildren();
+ items.forEach(song=>{
+  const row=document.createElement('div');row.className='mio-recommend-result';
+  const name=document.createElement('b');name.textContent=song.name||'未知歌曲';
+  const artist=document.createElement('small');artist.textContent=song.artist||'未知歌手';
+  const actions=document.createElement('div');actions.className='mio-recommend-actions';
+  [['enqueue','加入队列'],['next','下一首播放'],['play','播放']].forEach(([action,label])=>{
+   const btn=document.createElement('button');btn.type='button';btn.textContent=label;
+   btn.addEventListener('click',()=>sendPlayerAction(song,action));actions.append(btn);
+  });
+  row.append(name,artist,actions);results.append(row);
+ });
+}
+
+const chat=document.getElementById('msgs');if(chat){installCardBridge();new MutationObserver(()=>{decorateCards();installRecommendSongCards()}).observe(chat,{childList:true,subtree:true,characterData:true});decorateCards();installRecommendSongCards();window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==getFrame()?.contentWindow)return;const d=e.data||{};if(d.type==='mio-netease-chat-search-result'&&String(d.requestId).startsWith('recommend-'))renderRecommendSearchResult(d)});chat.addEventListener('click',e=>{const b=e.target.closest('[data-mio-netease-action]');if(!b)return;e.preventDefault();e.stopPropagation();const host=b.closest('[data-mio-netease-track]');if(!host)return;let track;try{track=JSON.parse(host.dataset.mioNeteaseTrack||'{}')}catch{return}sendPlayerAction(track,b.dataset.mioNeteaseAction)},true)}
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay)close()});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{install();installChatPicker()},{once:true});else{install();installChatPicker()}
 new MutationObserver(()=>{install();installChatPicker()}).observe(document.documentElement,{childList:true,subtree:true});
