@@ -34,13 +34,15 @@ function installCardBridge(){if(document.getElementById('mio-netease-card-style'
 function sendPlayerAction(track,action){open();const frame=getFrame();if(!frame)return;const send=()=>frame.contentWindow?.postMessage({type:'mio-netease-card-action',action,track},location.origin);try{if(frame.contentDocument?.readyState==='complete')send();else frame.addEventListener('load',()=>setTimeout(send,80),{once:true})}catch{frame.addEventListener('load',()=>setTimeout(send,80),{once:true})}}
 document.addEventListener('click',e=>{const b=e.target.closest('#desktop-widgets [data-go="netease"]');if(!b)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();open()},true);
 
+let activeMioChatId=null;
+document.addEventListener('click',e=>{const target=e.target.closest('[data-chat]');if(!target)return;activeMioChatId=String(target.dataset.chat||'');const bar=document.getElementById('mio-netease-live-status');if(bar&&bar.dataset.pid!==activeMioChatId)bar.remove()},true);
 function sendCompanionChatText(pid,message,ask=false){
- const contactId=String(pid||''),text=String(message||'').slice(0,4000);if(!contactId||!text)return;
+ const contactId=String(pid||''),text=String(message||'').slice(0,4000);if(!contactId||!text)return;activeMioChatId=contactId;
  const trigger=document.createElement('button');trigger.type='button';trigger.dataset.chat=contactId;trigger.style.display='none';document.body.appendChild(trigger);trigger.click();trigger.remove();
  setTimeout(()=>{const input=document.getElementById('ta'),send=document.getElementById('send');if(!input||!send)return;input.value=text;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();if(ask){send.click();setTimeout(()=>send.click(),350)}},220);
 }
 function renderCompanionPlaybackState(data){
- const root=document.getElementById('msgs');if(!root||!data?.pid||!data.track)return;
+ const root=document.getElementById('msgs');if(!root||!data?.pid||!data.track)return;if(activeMioChatId&&String(data.pid)!==activeMioChatId)return;
  let bar=document.getElementById('mio-netease-live-status');
  if(!bar){bar=document.createElement('section');bar.id='mio-netease-live-status';bar.style.cssText='display:flex;align-items:center;gap:10px;margin:8px 10px;padding:9px 11px;border:1px solid #34343b;border-radius:12px;background:#18181e;color:#f1f1f4;font-size:12px';root.insertAdjacentElement('beforebegin',bar)}
  bar.dataset.pid=String(data.pid);bar.dataset.track=JSON.stringify(data.track);
