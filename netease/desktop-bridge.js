@@ -121,9 +121,13 @@ function renderRecommendSearchResult(data){
   const name=document.createElement('b');name.textContent=song.name||'未知歌曲';
   const artist=document.createElement('small');artist.textContent=song.artist||'未知歌手';
   const actions=document.createElement('div');actions.className='mio-recommend-actions';
-  [['enqueue','加入队列'],['next','下一首播放'],['play','播放']].forEach(([action,label])=>{
+  [['enqueue','稍后试听'],['next','下一首播放'],['play','播放']].forEach(([action,label])=>{
    const btn=document.createElement('button');btn.type='button';btn.textContent=label;
    btn.addEventListener('click',()=>{const frame=getFrame();if(frame?.contentWindow&&activeMioChatId)frame.contentWindow.postMessage({type:'mio-netease-role-recommendation-picked',pid:activeMioChatId,track:song},location.origin);sendPlayerAction(song,action)});actions.append(btn);
+  });
+  [['playlist','加入 TA 歌单'],['like','我喜欢'],['avoid','不喜欢'],['wish','加入点歌心愿']].forEach(([action,label])=>{
+   const btn=document.createElement('button');btn.type='button';btn.textContent=label;
+   btn.addEventListener('click',()=>{const frame=getFrame();if(!activeMioChatId||!frame?.contentWindow)return;frame.contentWindow.postMessage({type:'mio-netease-role-song-feedback',pid:activeMioChatId,action,track:song},location.origin);btn.disabled=true;btn.textContent=action==='avoid'?'已记录避开':action==='like'?'已记录喜欢':action==='playlist'?'已更新歌单':'已加入心愿'});actions.append(btn);
   });
   row.append(name,artist,actions);results.append(row);
  });
