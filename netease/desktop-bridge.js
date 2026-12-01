@@ -1,9 +1,9 @@
 (()=>{'use strict';
 const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18.5V5.8l11-2.3v12.1"/><circle cx="7" cy="18" r="2.5"/><circle cx="17" cy="15.5" r="2.5"/><path d="M15 6.5c2.2.2 4 1.4 5 3.3"/></svg>';
-let overlay=null;
-const getFrame=()=>overlay?.querySelector('iframe')||null;
-function close(){if(!overlay)return;overlay.style.display='none';document.documentElement.style.overflow=''}
-function open(){if(overlay){overlay.style.display='block';document.documentElement.style.overflow='hidden';return}overlay=document.createElement('div');overlay.id='mio-netease-overlay';overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#111114';const frame=document.createElement('iframe');frame.title='网易云音乐';frame.src=new URL('netease/',location.href).href;frame.allow='autoplay; encrypted-media';frame.style.cssText='display:block;width:100%;height:100%;border:0;background:#111114';overlay.appendChild(frame);document.body.appendChild(overlay);document.documentElement.style.overflow='hidden'}
+let appView=null,previousView=null;
+const getFrame=()=>appView?.querySelector('iframe')||null;
+function close(){if(!appView||!appView.classList.contains('on'))return;appView.classList.remove('on');appView.hidden=true;document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));if(previousView&&previousView.isConnected)previousView.classList.add('on');else document.getElementById('v-home')?.classList.add('on');document.documentElement.style.overflow=''}
+function open(){if(!appView){appView=document.createElement('section');appView.id='v-netease';appView.className='view';appView.setAttribute('aria-label','网易云音乐');appView.style.cssText='position:fixed!important;inset:0!important;z-index:10000!important;padding:env(safe-area-inset-top,0px) 0 0!important;width:100vw!important;max-width:none!important;height:100dvh!important;min-height:0!important;overflow:hidden!important;background:#111114!important;align-items:stretch!important';const frame=document.createElement('iframe');frame.title='网易云音乐';frame.src=new URL('netease/',location.href).href;frame.allow='autoplay; encrypted-media; fullscreen';frame.allowFullscreen=true;frame.style.cssText='display:block;flex:1 1 auto;width:100vw!important;max-width:none!important;height:100%!important;min-height:0;border:0;background:#111114';appView.appendChild(frame);document.body.appendChild(appView)}if(appView.classList.contains('on'))return;previousView=document.querySelector('.view.on');document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));appView.hidden=false;appView.classList.add('on');document.documentElement.style.overflow='hidden';try{getFrame()?.contentWindow?.focus()}catch(_){}}
 function install(){const grid=document.querySelector('#desktop-widgets');if(!grid||grid.querySelector('[data-go="netease"]'))return;const b=document.createElement('button');b.type='button';b.className='app home-app';b.dataset.go='netease';b.setAttribute('aria-label','打开网易云音乐');b.innerHTML='<i class="diary-icon">'+ICON+'</i><span>网易云</span>';grid.appendChild(b)}
 function installChatPicker(){
  const send=document.getElementById('send'),ta=document.getElementById('ta');
@@ -64,7 +64,7 @@ function renderCompanionPlaybackState(data){
  ask.addEventListener('click',()=>sendCompanionChatText(data.pid,'【一起听 · 当前播放】\\n歌曲：'+String(data.track.name||'未知歌曲')+'\\n歌手：'+String(data.track.artist||'未知歌手')+'\\n播放位置：'+String(data.track.position||'0:00')+'\\n请结合你的性格和我们的聊天关系，像平时聊天一样聊聊这首歌，或问问我为什么选它。不要假装听到了音频，只根据这些歌曲信息回应。',true));
  bar.append(cover,info,ask);
 }
-window.addEventListener('message',e=>{if(overlay&&e.source===getFrame()?.contentWindow&&e.origin===location.origin&&e.data?.type==='mio-netease-close')close()});
+window.addEventListener('message',e=>{if(appView&&e.source===getFrame()?.contentWindow&&e.origin===location.origin&&e.data?.type==='mio-netease-close')close()});
 window.addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==getFrame()?.contentWindow)return;
  const d=e.data||{};
@@ -144,7 +144,7 @@ function renderRecommendSearchResult(data){
 }
 
 const chat=document.getElementById('msgs');if(chat){installCardBridge();new MutationObserver(()=>{decorateCards();installRecommendSongCards()}).observe(chat,{childList:true,subtree:true,characterData:true});decorateCards();installRecommendSongCards();window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==getFrame()?.contentWindow)return;const d=e.data||{};if(d.type==='mio-netease-chat-search-result'&&String(d.requestId).startsWith('recommend-'))renderRecommendSearchResult(d);if(d.type==='mio-netease-role-song-feedback-result'){const btn=[...document.querySelectorAll('[data-feedback-request]')].find(x=>x.dataset.feedbackRequest===String(d.requestId));if(!btn)return;delete btn.dataset.feedbackRequest;btn.disabled=!!d.success;btn.textContent=d.success?(d.message||'已保存'):(d.message||'保存失败，点击重试');if(!d.success){btn.classList.add('mio-feedback-failed');btn.addEventListener('click',()=>btn.classList.remove('mio-feedback-failed'),{once:true})}}});chat.addEventListener('click',e=>{const b=e.target.closest('[data-mio-netease-action]');if(!b)return;e.preventDefault();e.stopPropagation();const host=b.closest('[data-mio-netease-track]');if(!host)return;let track;try{track=JSON.parse(host.dataset.mioNeteaseTrack||'{}')}catch{return}sendPlayerAction(track,b.dataset.mioNeteaseAction)},true)}
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay)close()});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&appView)close()});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{install();installChatPicker()},{once:true});else{install();installChatPicker()}
 new MutationObserver(()=>{install();installChatPicker()}).observe(document.documentElement,{childList:true,subtree:true});
 })();
