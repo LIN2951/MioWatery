@@ -64,7 +64,7 @@ function renderCompanionPlaybackState(data){
  ask.addEventListener('click',()=>sendCompanionChatText(data.pid,'【一起听 · 当前播放】\\n歌曲：'+String(data.track.name||'未知歌曲')+'\\n歌手：'+String(data.track.artist||'未知歌手')+'\\n播放位置：'+String(data.track.position||'0:00')+'\\n请结合你的性格和我们的聊天关系，像平时聊天一样聊聊这首歌，或问问我为什么选它。不要假装听到了音频，只根据这些歌曲信息回应。',true));
  bar.append(cover,info,ask);
 }
-window.addEventListener('message',e=>{if(overlay&&e.source===getFrame()?.contentWindow&&e.origin===location.origin&&e.data?.type==='mio-netease-close')close()});
+window.addEventListener('message',e=>{if(appView&&e.source===getFrame()?.contentWindow&&e.origin===location.origin&&e.data?.type==='mio-netease-close')close()});
 window.addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==getFrame()?.contentWindow)return;
  const d=e.data||{};
@@ -144,7 +144,7 @@ function renderRecommendSearchResult(data){
 }
 
 const chat=document.getElementById('msgs');if(chat){installCardBridge();new MutationObserver(()=>{decorateCards();installRecommendSongCards()}).observe(chat,{childList:true,subtree:true,characterData:true});decorateCards();installRecommendSongCards();window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==getFrame()?.contentWindow)return;const d=e.data||{};if(d.type==='mio-netease-chat-search-result'&&String(d.requestId).startsWith('recommend-'))renderRecommendSearchResult(d);if(d.type==='mio-netease-role-song-feedback-result'){const btn=[...document.querySelectorAll('[data-feedback-request]')].find(x=>x.dataset.feedbackRequest===String(d.requestId));if(!btn)return;delete btn.dataset.feedbackRequest;btn.disabled=!!d.success;btn.textContent=d.success?(d.message||'已保存'):(d.message||'保存失败，点击重试');if(!d.success){btn.classList.add('mio-feedback-failed');btn.addEventListener('click',()=>btn.classList.remove('mio-feedback-failed'),{once:true})}}});chat.addEventListener('click',e=>{const b=e.target.closest('[data-mio-netease-action]');if(!b)return;e.preventDefault();e.stopPropagation();const host=b.closest('[data-mio-netease-track]');if(!host)return;let track;try{track=JSON.parse(host.dataset.mioNeteaseTrack||'{}')}catch{return}sendPlayerAction(track,b.dataset.mioNeteaseAction)},true)}
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay)close()});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&appView)close()});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{install();installChatPicker()},{once:true});else{install();installChatPicker()}
 new MutationObserver(()=>{install();installChatPicker()}).observe(document.documentElement,{childList:true,subtree:true});
 })();
