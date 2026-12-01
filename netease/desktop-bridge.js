@@ -44,11 +44,11 @@ function extractRecommendedSong(text){
  if(titleMatch&&artistMatch){
   const title=titleMatch[1].trim().replace(/[《》「」『』"]/g,'');
   const artist=artistMatch[1].trim();
-  if(title&&artist&&!/^(不确定|未知|暂无|无)$/i.test(title+artist))return {title,artist,query:title+' '+artist};
+  if(title&&artist&&!/(不确定|未知|暂无|无)/i.test(title)&&!/(不确定|未知|暂无|无)/i.test(artist))return {title,artist,query:title+' '+artist};
  }
  const bracket=source.match(/《([^》\n]{1,80})》/);
  const singer=source.match(/(?:歌手|演唱者|由)\s*[：:]\s*([^\n，,。；;]{1,80})/);
- if(bracket&&singer){const title=bracket[1].trim(),artist=singer[1].trim();if(title&&artist)return {title,artist,query:title+' '+artist}}
+ if(bracket&&singer){const title=bracket[1].trim(),artist=singer[1].trim();if(title&&artist&&!/(不确定|未知|暂无|无)/i.test(title)&&!/(不确定|未知|暂无|无)/i.test(artist))return {title,artist,query:title+' '+artist}}
  return null;
 }
 function installRecommendSongCards(){
