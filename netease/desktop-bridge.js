@@ -35,7 +35,7 @@ function sendPlayerAction(track,action){open();const frame=getFrame();if(!frame)
 document.addEventListener('click',e=>{const b=e.target.closest('#desktop-widgets [data-go="netease"]');if(!b)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();open()},true);
 
 let activeMioChatId=null;
-document.addEventListener('click',e=>{const target=e.target.closest('[data-chat]');if(!target)return;activeMioChatId=String(target.dataset.chat||'');const bar=document.getElementById('mio-netease-live-status');if(bar&&bar.dataset.pid!==activeMioChatId)bar.remove()},true);
+document.addEventListener('click',e=>{const target=e.target.closest('[data-chat]');if(!target)return;activeMioChatId=String(target.dataset.chat||'');const bar=document.getElementById('mio-netease-live-status');if(bar&&bar.dataset.pid!==activeMioChatId)bar.remove();const frame=getFrame();if(frame?.contentWindow)frame.contentWindow.postMessage({type:'mio-netease-request-playback-state',pid:activeMioChatId},location.origin)},true);
 function sendCompanionChatText(pid,message,ask=false){
  const contactId=String(pid||''),text=String(message||'').slice(0,4000);if(!contactId||!text)return;activeMioChatId=contactId;
  const trigger=document.createElement('button');trigger.type='button';trigger.dataset.chat=contactId;trigger.style.display='none';document.body.appendChild(trigger);trigger.click();trigger.remove();
