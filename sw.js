@@ -37,7 +37,7 @@ self.addEventListener('fetch', event => {
     const type = response.headers.get('content-type') || '';
     if (!response.ok || !type.includes('text/html')) return response;
     const original = await response.clone().text();
-    if (original.includes('/netease/desktop-bridge.js')) return response;
+    if (original.includes('<script src="/netease/desktop-bridge.js" defer></script>')) return response;
     const marker = '</body>';
     const at = original.toLowerCase().lastIndexOf(marker);
     if (at < 0) return response;
