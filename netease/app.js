@@ -115,7 +115,7 @@ $('toggleQueue').onclick=()=>{renderQueue();$('queueDialog').showModal()};
 $('queueList').onclick=e=>{const remove=e.target.closest('[data-remove-queue]');if(remove){const index=Number(remove.dataset.removeQueue);if(index>=0&&index<queue.length){queue.splice(index,1);if(index<queueIndex)queueIndex--;else if(index===queueIndex)queueIndex=index-1;if(!queue.length)queueIndex=-1;renderQueue()}return}let b=e.target.closest('[data-queue]');if(b){queueIndex=+b.dataset.queue;startSong(queue[queueIndex])}};
 $('likeCurrent').onclick=async()=>{if(!current)return;try{await api('/like?id='+current.id+'&like=true');$('likeCurrent').textContent='♥'}catch(e){alert(e.message)}};
 $('songDetailBtn').onclick=openSongDetail;$('songDetailBack').onclick=()=>show(songDetailReturnView);$('listLoopBtn').onclick=()=>{queueLoop=!queueLoop;$('listLoopBtn').textContent=queueLoop?'歌单循环中':'歌单循环'};
-$('sleepBtn').onclick=()=>{let m=prompt('多少分钟后停止播放？');if(!m)return;clearTimeout(sleepTimer);sleepTimer=setTimeout(()=>{audio.pause();$('playToggle').textContent='▶'},Math.max(1,+m)*60000)};
+$('sleepBtn').onclick=()=>{let m=prompt('多少分钟后停止播放？');if(m===null||!m.trim())return;const minutes=Number(m);if(!Number.isFinite(minutes)||minutes<=0){alert('请输入大于 0 的有效分钟数');return}clearTimeout(sleepTimer);sleepTimer=setTimeout(()=>{audio.pause();$('playToggle').textContent='▶';sleepTimer=null},Math.min(minutes,1440)*60000)};
 $('clearRecent').onclick=()=>{store.removeItem('mio_netease_recent');renderRecent()};
 $('playlistBack').onclick=()=>show(playlistReturnView);$('backBtn').onclick=()=>{if(window.parent!==window)window.parent.postMessage({type:'mio-netease-close'},location.origin);else location.href='../'};
 $('togetherMini').onclick=openCompanionPicker;
