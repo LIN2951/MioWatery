@@ -33,8 +33,37 @@ function decorateCards(){const root=document.getElementById('msgs');if(!root)ret
 function installCardBridge(){if(document.getElementById('mio-netease-card-style'))return;const style=document.createElement('style');style.id='mio-netease-card-style';style.textContent='.mio-netease-card-host{display:block!important;max-width:min(320px,76vw)!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important}.mio-netease-card{display:grid;grid-template-columns:58px minmax(0,1fr);gap:9px;padding:10px;border:1px solid #34343b;border-radius:14px;background:#19191f;color:#f2f2f5;max-width:320px;text-align:left}.mio-netease-cover{width:58px;height:58px;object-fit:cover;border-radius:9px;background:#303039}.mio-netease-cover.is-empty{background:linear-gradient(135deg,#34343b,#17171b)}.mio-netease-card-body{min-width:0;display:flex;flex-direction:column;gap:3px;justify-content:center}.mio-netease-card-body small{font-size:10px;color:#a4a4ad}.mio-netease-card-body b{font-size:14px;overflow-wrap:anywhere}.mio-netease-card-body span{font-size:12px;color:#c4c4cc}.mio-netease-lyric{grid-column:1/-1;margin:0;color:#c9c9d0;font-size:12px;line-height:1.5}.mio-netease-actions{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}.mio-netease-actions button{border:1px solid #45454e;border-radius:999px;background:#24242b;color:#f3f3f5;padding:5px 9px;font-size:11px}.mio-netease-actions button:active{background:#3a3a45}.mio-recommend-song-card{display:grid;gap:5px;margin:8px 0 10px 10px;padding:10px;max-width:min(320px,76vw);border:1px solid #3b3b44;border-radius:12px;background:#17171d;color:#f2f2f5;font-size:12px}.mio-recommend-song-card>small{color:#a7a7b0;font-size:10px}.mio-recommend-song-card>b{font-size:14px}.mio-recommend-song-card>span{color:#bdbdc6}.mio-recommend-song-card button{border:1px solid #484851;border-radius:999px;background:#292930;color:#eee;padding:5px 9px;font-size:11px}.mio-recommend-results{display:grid;gap:7px}.mio-recommend-result{display:grid;gap:4px;padding:8px;border:1px solid #34343c;border-radius:9px}.mio-recommend-result small{color:#aaa}.mio-recommend-actions{display:flex;gap:5px;flex-wrap:wrap}';document.head.append(style)}
 function sendPlayerAction(track,action){open();const frame=getFrame();if(!frame)return;const send=()=>frame.contentWindow?.postMessage({type:'mio-netease-card-action',action,track},location.origin);try{if(frame.contentDocument?.readyState==='complete')send();else frame.addEventListener('load',()=>setTimeout(send,80),{once:true})}catch{frame.addEventListener('load',()=>setTimeout(send,80),{once:true})}}
 document.addEventListener('click',e=>{const b=e.target.closest('#desktop-widgets [data-go="netease"]');if(!b)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();open()},true);
+
+function sendCompanionChatText(pid,message,ask=false){
+ const contactId=String(pid||''),text=String(message||'').slice(0,4000);if(!contactId||!text)return;
+ const trigger=document.createElement('button');trigger.type='button';trigger.dataset.chat=contactId;trigger.style.display='none';document.body.appendChild(trigger);trigger.click();trigger.remove();
+ setTimeout(()=>{const input=document.getElementById('ta'),send=document.getElementById('send');if(!input||!send)return;input.value=text;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();if(ask){send.click();setTimeout(()=>send.click(),350)}},220);
+}
+function renderCompanionPlaybackState(data){
+ const root=document.getElementById('msgs');if(!root||!data?.pid||!data.track)return;
+ let bar=document.getElementById('mio-netease-live-status');
+ if(!bar){bar=document.createElement('section');bar.id='mio-netease-live-status';bar.style.cssText='display:flex;align-items:center;gap:10px;margin:8px 10px;padding:9px 11px;border:1px solid #34343b;border-radius:12px;background:#18181e;color:#f1f1f4;font-size:12px';root.insertAdjacentElement('beforebegin',bar)}
+ bar.dataset.pid=String(data.pid);bar.dataset.track=JSON.stringify(data.track);
+ bar.replaceChildren();
+ const cover=document.createElement('img');cover.alt='';cover.src=data.track.cover||'';cover.style.cssText='width:38px;height:38px;flex:0 0 38px;object-fit:cover;border-radius:7px;background:#303039';cover.onerror=()=>cover.removeAttribute('src');
+ const info=document.createElement('div');info.style.cssText='display:grid;gap:3px;min-width:0;flex:1';
+ const label=document.createElement('small');label.textContent=(data.track.playing?'正在一起听':'一起听 · 已暂停')+' · '+String(data.contactName||'联系人');label.style.cssText='color:#a8a8b1;font-size:10px';
+ const title=document.createElement('b');title.textContent=String(data.track.name||'未知歌曲');title.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px';
+ const sub=document.createElement('span');sub.textContent=String(data.track.artist||'未知歌手')+' · '+String(data.track.position||'0:00')+(data.track.duration?' / '+data.track.duration:'');sub.style.cssText='color:#bdbdc6;font-size:11px';
+ info.append(label,title,sub);
+ const ask=document.createElement('button');ask.type='button';ask.textContent='聊聊这首';ask.style.cssText='flex:0 0 auto;padding:6px 9px;border:1px solid #484851;border-radius:999px;background:#292930;color:#eee;font-size:11px';
+ ask.addEventListener('click',()=>sendCompanionChatText(data.pid,'【一起听 · 当前播放】\\n歌曲：'+String(data.track.name||'未知歌曲')+'\\n歌手：'+String(data.track.artist||'未知歌手')+'\\n播放位置：'+String(data.track.position||'0:00')+'\\n请结合你的性格和我们的聊天关系，像平时聊天一样聊聊这首歌，或问问我为什么选它。不要假装听到了音频，只根据这些歌曲信息回应。',true));
+ bar.append(cover,info,ask);
+}
 window.addEventListener('message',e=>{if(overlay&&e.source===getFrame()?.contentWindow&&e.origin===location.origin&&e.data?.type==='mio-netease-close')close()});
-window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==getFrame()?.contentWindow)return;const d=e.data||{};if(!['mio-netease-share-track','mio-netease-ask-companion'].includes(d.type)||!d.pid)return;const pid=String(d.pid),message=String(d.message||'').slice(0,4000);if(!message)return;const trigger=document.createElement('button');trigger.type='button';trigger.dataset.chat=pid;trigger.style.display='none';document.body.appendChild(trigger);trigger.click();trigger.remove();setTimeout(()=>{const input=document.getElementById('ta'),send=document.getElementById('send');if(!input||!send)return;input.value=message;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();if(d.type==='mio-netease-ask-companion'){send.click();setTimeout(()=>send.click(),350)}},220)});
+window.addEventListener('message',e=>{
+ if(e.origin!==location.origin||e.source!==getFrame()?.contentWindow)return;
+ const d=e.data||{};
+ if(d.type==='mio-netease-playback-state'){renderCompanionPlaybackState(d);return}
+ if(!['mio-netease-share-track','mio-netease-ask-companion'].includes(d.type)||!d.pid)return;
+ sendCompanionChatText(d.pid,d.message,d.type==='mio-netease-ask-companion');
+});
+
 
 let mioRecommendSearchSeq=0;
 function extractRecommendedSong(text){
