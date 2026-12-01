@@ -96,7 +96,7 @@ function installRecommendSongCards(){
   if(el.dataset.mioRecommendSignature===signature)return;
   el.parentElement?.querySelectorAll(':scope > .mio-recommend-song-card').forEach(x=>x.remove());
   el.dataset.mioRecommendSignature=signature;if(!parsed)return;
-  const card=document.createElement('section');card.className='mio-recommend-song-card';
+  const card=document.createElement('section');card.className='mio-recommend-song-card';card.dataset.pid=String(activeMioChatId||'');
   const label=document.createElement('small');label.textContent='检测到角色推荐的歌曲';
   const title=document.createElement('b');title.textContent=parsed.title;
   const artist=document.createElement('span');artist.textContent='歌手：'+parsed.artist;
@@ -104,6 +104,8 @@ function installRecommendSongCards(){
   const status=document.createElement('small');status.className='mio-recommend-status';status.textContent='核对候选版本后再播放';
   const results=document.createElement('div');results.className='mio-recommend-results';
   search.addEventListener('click',()=>{
+   const ownerPid=card.dataset.pid;
+   if(!ownerPid||activeMioChatId!==ownerPid){status.textContent='请切回这条推荐所属的聊天后再查找';return}
    const frame=getFrame();if(!frame){status.textContent='播放器尚未准备好';return}
    const requestId='recommend-'+(++mioRecommendSearchSeq);
    status.textContent='正在网易云搜索…';results.replaceChildren();search.disabled=true;open();
@@ -130,11 +132,11 @@ function renderRecommendSearchResult(data){
   const actions=document.createElement('div');actions.className='mio-recommend-actions';
   [['enqueue','稍后试听'],['next','下一首播放'],['play','播放']].forEach(([action,label])=>{
    const btn=document.createElement('button');btn.type='button';btn.textContent=label;
-   btn.addEventListener('click',()=>{const frame=getFrame();if(frame?.contentWindow&&activeMioChatId)frame.contentWindow.postMessage({type:'mio-netease-role-recommendation-picked',pid:activeMioChatId,track:song},location.origin);sendPlayerAction(song,action)});actions.append(btn);
+   btn.addEventListener('click',()=>{const ownerPid=card.dataset.pid;if(!ownerPid||activeMioChatId!==ownerPid){status.textContent='请切回这条推荐所属的聊天后再操作';return}const frame=getFrame();if(frame?.contentWindow)frame.contentWindow.postMessage({type:'mio-netease-role-recommendation-picked',pid:ownerPid,track:song},location.origin);sendPlayerAction(song,action)});actions.append(btn);
   });
   [['playlist','加入 TA 歌单'],['like','我喜欢'],['avoid','不喜欢'],['wish','加入点歌心愿']].forEach(([action,label])=>{
    const btn=document.createElement('button');btn.type='button';btn.textContent=label;
-   btn.addEventListener('click',()=>{const frame=getFrame();if(!activeMioChatId||!frame?.contentWindow)return;const requestId='feedback-'+(++mioFeedbackSeq);btn.disabled=true;btn.dataset.feedbackRequest=requestId;btn.dataset.feedbackLabel=label;btn.textContent='保存中…';frame.contentWindow.postMessage({type:'mio-netease-role-song-feedback',pid:activeMioChatId,requestId,action,track:song},location.origin);setTimeout(()=>{if(btn.dataset.feedbackRequest===requestId){delete btn.dataset.feedbackRequest;btn.disabled=false;btn.textContent='未收到保存结果，点击重试'}},8000)});actions.append(btn);
+   btn.addEventListener('click',()=>{const ownerPid=card.dataset.pid;const frame=getFrame();if(!ownerPid||activeMioChatId!==ownerPid){status.textContent='请切回这条推荐所属的聊天后再保存';return}if(!frame?.contentWindow)return;const requestId='feedback-'+(++mioFeedbackSeq);btn.disabled=true;btn.dataset.feedbackRequest=requestId;btn.dataset.feedbackLabel=label;btn.textContent='保存中…';frame.contentWindow.postMessage({type:'mio-netease-role-song-feedback',pid:ownerPid,requestId,action,track:song},location.origin);setTimeout(()=>{if(btn.dataset.feedbackRequest===requestId){delete btn.dataset.feedbackRequest;btn.disabled=false;btn.textContent='未收到保存结果，点击重试'}},8000)});actions.append(btn);
   });
   row.append(name,artist,actions);results.append(row);
  });
