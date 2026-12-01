@@ -2,7 +2,7 @@ name: MioWatery code safety checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/netease-music-app]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -72,6 +72,12 @@ jobs:
           if (!checked) throw new Error('No inline JavaScript scripts were validated.');
           console.log('Passed: ' + checked + ' inline JavaScript blocks parsed successfully by an HTML5 parser.');
           NODE
+
+      - name: Validate standalone JavaScript modules
+        run: |
+          node --check sw.js
+          node --check netease/app.js
+          node --check netease/desktop-bridge.js
 
       - name: Validate JSON configuration files
         run: |
