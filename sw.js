@@ -1,4 +1,4 @@
-/* 小手机 Service Worker：处理系统通知并注入独立网易云桌面入口；不缓存资源，不影响网页文件更新。 */
+/* 小手机 Service Worker：仅处理系统通知；网易云桌面入口由 index.html 唯一静态加载。 */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
@@ -24,31 +24,3 @@ self.addEventListener('push', e => {
   }));
 });
 
-
-// Inject only the isolated NetEase desktop bridge into main-site HTML navigations.
-// No caching and no modification of API, image, script, or other asset requests.
-self.addEventListener('fetch', event => {
-  const request = event.request;
-  if (request.method !== 'GET' || request.mode !== 'navigate') return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin || !['/', '/index.html'].includes(url.pathname)) return;
-  event.respondWith((async () => {
-    const response = await fetch(request);
-    const type = response.headers.get('content-type') || '';
-    if (!response.ok || !type.includes('text/html')) return response;
-    const original = await response.clone().text();
-    if (original.includes('<script src="/netease/desktop-bridge.js" defer></script>')) return response;
-    const marker = '</body>';
-    const at = original.toLowerCase().lastIndexOf(marker);
-    if (at < 0) return response;
-    // Use a same-origin external script so strict CSP headers do not block inline code.
-    const bridgeTag = '<script src="/netease/desktop-bridge.js" defer></script>';
-    const injected = original.slice(0, at) + bridgeTag + original.slice(at);
-    if (injected === original) return response;
-    const headers = new Headers(response.headers);
-    headers.delete('content-length');
-    headers.delete('content-encoding');
-    headers.delete('etag');
-    return new Response(injected, { status: response.status, statusText: response.statusText, headers });
-  })().catch(() => fetch(request)));
-});

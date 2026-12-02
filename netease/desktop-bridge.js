@@ -1,4 +1,6 @@
 (()=>{'use strict';
+if(window.__MIO_NETEASE_DESKTOP_BRIDGE_LOADED__)return;
+window.__MIO_NETEASE_DESKTOP_BRIDGE_LOADED__=true;
 const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18.5V5.8l11-2.3v12.1"/><circle cx="7" cy="18" r="2.5"/><circle cx="17" cy="15.5" r="2.5"/><path d="M15 6.5c2.2.2 4 1.4 5 3.3"/></svg>';
 let appView=null,previousView=null,previousOverflow='';
 const getFrame=()=>appView?.querySelector('iframe')||null;
