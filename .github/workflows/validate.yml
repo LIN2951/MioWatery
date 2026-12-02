@@ -131,7 +131,14 @@ jobs:
             ['large media uses its separate IndexedDB store', "indexedDB.open('xsj-clips',1)"],
             ['metadata listeners handle already-loaded media', "if(ev==='loadedmetadata'&&el.readyState>=1)"],
             ['media seek listener is attached before seeking', "const seek=clipOnce(v,'seeked',15000);v.currentTime=target;await seek"],
-            ['video frame seek listener is attached before seeking', "const seek=clipOnce(v,'seeked',5000);v.currentTime=target;await seek"]
+            ['video frame seek listener is attached before seeking', "const seek=clipOnce(v,'seeked',5000);v.currentTime=target;await seek"],
+            ['AI can propose profile and remark changes', 'function profPrompt(id){'],
+            ['AI profile and remark changes are safely applied', 'function profApplyAI(h,data,id){'],
+            ['photo-text fallback remains rendered as a chat message', "else if(m.photoText){el.classList.add('photo-text-msg')"],
+            ['custom community parser tab remains reachable', "if(MC.tab==='custom')return mcxRender(box)"],
+            ['dedicated audio hearing model settings remain available', 'Hearing Model（听音频）'],
+            ['system-note rows are excluded from model conversation history', '.filter(m=>!banBad(m)&&!m.sysnote)'],
+            ['screenshot output excludes live chat header and composer', 'outer.appendChild(wrap);rows.forEach(r=>add(r,wrap))']
           ];
           const stale = [
             "v.currentTime=Math.min(start,Math.max(0,(v.duration||start)-1));await clipOnce(v,'seeked',15000)",
