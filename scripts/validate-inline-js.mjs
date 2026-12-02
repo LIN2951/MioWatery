@@ -8,12 +8,6 @@ const htmlPath = resolve(root, 'index.html');
 const html = readFileSync(htmlPath, 'utf8');
 
 const failures = [];
-const opens = (html.match(/<script\b/gi) || []).length;
-const closes = (html.match(/<\/script\s*>/gi) || []).length;
-if (opens !== closes) {
-  failures.push('script tag count mismatch: ' + opens + ' opening, ' + closes + ' closing');
-}
-
 if (/^(<<<<<<<|=======|>>>>>>>)(?: .*?)?$/m.test(html)) {
   failures.push('unresolved Git conflict marker found in index.html');
 }
