@@ -2,7 +2,7 @@ name: MioWatery code safety checks
 
 on:
   push:
-    branches: [main, feature/netease-music-app]
+    branches: [main, feature/netease-music-app, 'fix/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -88,4 +88,25 @@ jobs:
             JSON.parse(fs.readFileSync(file, 'utf8'));
             console.log('Valid JSON: ' + file);
           }
+          NODE
+
+      - name: Guard Android media seek and multi-role chat isolation
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const checks = [
+            ['already-loaded media metadata is handled', "if(ev==='loadedmetadata'&&el.readyState>=1)"],
+            ['video seek listener is armed before changing currentTime', "const seek=clipOnce(v,'seeked',15000);v.currentTime=target;await seek"],
+            ['video-frame seek listener is armed before changing currentTime', "const seek=clipOnce(v,'seeked',5000);v.currentTime=target;await seek"],
+            ['media operation snapshots profile and chat before awaiting', "const chatId=cur,profileId=S.activeUserProfile,chatsRef=S.chats,history=chatsRef[chatId]||(chatsRef[chatId]=[])"],
+            ['media message is stored in the captured chat', "history.push(m);S.last=chatId;save()"],
+            ['only the original chat draft is cleared', "if(cur===chatId&&currentTa&&currentTa.value.trim()===caption)"]
+          ];
+          const failed = checks.filter(([name, snippet]) => {
+            const ok = html.includes(snippet);
+            console.log((ok ? 'PASS: ' : 'FAIL: ') + name);
+            return !ok;
+          });
+          if (failed.length) process.exit(1);
           NODE
