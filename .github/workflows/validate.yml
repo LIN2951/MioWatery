@@ -141,9 +141,9 @@ jobs:
             ['screenshot output excludes live chat header and composer', 'outer.appendChild(wrap);rows.forEach(r=>add(r,wrap))']
           ];
           const exportStart = html.indexOf('function xsjChatExport(');
-          const exportEnd = html.indexOf('\\n(function(){\\n  if(window.__personaMediaPhotoSlotsBound)', exportStart + 1);
+          const exportEnd = html.indexOf('\n(function(){\n  if(window.__personaMediaPhotoSlotsBound)', exportStart + 1);
           const exportCode = exportStart >= 0 && exportEnd > exportStart ? html.slice(exportStart, exportEnd) : '';
-          const exportSafe = exportCode.includes("+'<'+'script type=\\\"application/json\\\"") && !exportCode.includes('</script>');
+          const exportSafe = exportCode.includes("+'<'+'script type=\"application/json\"") && !exportCode.includes('</script>');
           console.log((exportSafe ? 'PASS: ' : 'FAIL: ') + 'chat export does not terminate its containing inline script');
           if (!exportSafe) process.exit(1);
           const stale = [
