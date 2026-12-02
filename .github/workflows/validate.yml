@@ -5,6 +5,7 @@ on:
     branches: [main, feature/netease-music-app, 'fix/**']
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -109,4 +110,85 @@ jobs:
             return !ok;
           });
           if (failed.length) process.exit(1);
+          NODE
+      - name: Guard upstream chat/media integration and preserve local data
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const required = [
+            ['audio/video menu button exists', 'id="pm-clip"'],
+            ['audio/video file input exists', 'id="chat-clip-file"'],
+            ['audio/video menu click is bound', "$('#pm-clip').onclick="],
+            ['audio/video file change is bound', "$('#chat-clip-file').onchange="],
+            ['clip messages render in chat bubbles', 'if(m.clip){clipRender(el,m)}'],
+            ['clip messages are included in AI context', "const c0=(m.clip&&m.role==='user')?clipNote(m)"],
+            ['chat rendering preserves the scroll anchor', 'box.__dc=cur;box.__dn=h.length'],
+            ['media operations capture the originating profile and chat', "const chatId=cur,profileId=S.activeUserProfile,chatsRef=S.chats,history=chatsRef[chatId]||(chatsRef[chatId]=[])"],
+            ['media is saved to the captured chat', 'history.push(m);S.last=chatId;save()'],
+            ['draft clearing is limited to the original chat and unchanged text', 'if(cur===chatId&&currentTa&&currentTa.value.trim()===caption)'],
+            ['chat IndexedDB store name is unchanged', 'xiaoshouji-v62-store'],
+            ['large media uses its separate IndexedDB store', "indexedDB.open('xsj-clips',1)"],
+            ['metadata listeners handle already-loaded media', "if(ev==='loadedmetadata'&&el.readyState>=1)"],
+            ['media seek listener is attached before seeking', "const seek=clipOnce(v,'seeked',15000);v.currentTime=target;await seek"],
+            ['video frame seek listener is attached before seeking', "const seek=clipOnce(v,'seeked',5000);v.currentTime=target;await seek"],
+            ['AI can propose profile and remark changes', 'function profPrompt(id){'],
+            ['AI profile and remark changes are safely applied', 'function profApplyAI(h,data,id){'],
+            ['photo-text fallback remains rendered as a chat message', "else if(m.photoText){el.classList.add('photo-text-msg')"],
+            ['custom community parser tab remains reachable', "if(MC.tab==='custom')return mcxRender(box)"],
+            ['dedicated audio hearing model settings remain available', 'Hearing Model（听音频）'],
+            ['system-note rows are excluded from model conversation history', '.filter(m=>!banBad(m)&&!m.sysnote)'],
+            ['screenshot output excludes live chat header and composer', 'outer.appendChild(wrap);rows.forEach(r=>add(r,wrap))'],
+            ['multi-select toolbar wraps on narrow screens', '.msg-selectbar{flex-wrap:wrap;gap:4px}'],
+            ['screenshot overlay retains its dedicated top controls', '#shot-ov .so-top button'],
+            ['audio/video clip send entry remains in the chat menu', 'id="pm-clip"'],
+            ['audio/video clip content remains available to AI context', 'function clipNote(m)'],
+            ['photo-text messages remain available to AI context', "if(m.photoText)return '[你发了一张照片"],
+            ['custom MCP request handler remains present', 'async function mxRpc(sv,method,params,note)'],
+            ['hearing model picker retains audio-capable model hints', "modelPicker({input:'c-ear-model'"],
+            ['chat rendering retains scroll-anchor preservation', 'const _nb=box.scrollHeight-box.scrollTop-box.clientHeight<80']
+          ];
+          const exportStart = html.indexOf('function xsjChatExport(');
+          const exportEnd = html.indexOf('\n(function(){\n  if(window.__personaMediaPhotoSlotsBound)', exportStart + 1);
+          const exportCode = exportStart >= 0 && exportEnd > exportStart ? html.slice(exportStart, exportEnd) : '';
+          const exportSafe = exportCode.includes("+'<'+'script type=\"application/json\"") && !exportCode.includes('</script>');
+          console.log((exportSafe ? 'PASS: ' : 'FAIL: ') + 'chat export does not terminate its containing inline script');
+          if (!exportSafe) process.exit(1);
+          const bridge = fs.readFileSync('netease/desktop-bridge.js', 'utf8');
+          const app = fs.readFileSync('netease/app.js', 'utf8');
+          const integrationChecks = [
+            [bridge, 'NetEase close restores the previous Mio view', "if(previousView&&previousView.isConnected)previousView.classList.add('on')"],
+            [bridge, 'NetEase close falls back to Mio home when previous view is gone', "else document.getElementById('v-home')?.classList.add('on')"],
+            [bridge, 'NetEase iframe messages are restricted to same-origin source', "e.origin!==location.origin||e.source!==getFrame()?.contentWindow"],
+            [bridge, 'NetEase desktop icon is installed only once', "grid.querySelector('[data-go=\"netease\"]')"],
+            [app, 'NetEase local audio uses its own IndexedDB database', "indexedDB.open('mio-netease-local-audio',1)"],
+            [app, 'NetEase local audio has an isolated tracks object store', "req.result.createObjectStore('tracks',{keyPath:'id'})"],
+            [app, 'recently played songs helper exists', 'function recentSongs(){'],
+            [app, 'local music deletion removes stale queue references', 'queue=queue.filter(x=>String(x.id)!==String(id))'],
+            [app, 'role-specific playlists remain isolated by persona id', 'const all=rolePlaylistsRead(),key=String(pid)'],
+            [app, 'companion playback publishes through the desktop bridge', "type:'mio-netease-playback-state'"]
+          ];
+          const integrationFailed = integrationChecks.filter(([source, name, snippet]) => {
+            const ok = source.includes(snippet);
+            console.log((ok ? 'PASS: ' : 'FAIL: ') + name);
+            return !ok;
+          });
+          if (integrationFailed.length) process.exit(1);
+          const stale = [
+            "v.currentTime=Math.min(start,Math.max(0,(v.duration||start)-1));await clipOnce(v,'seeked',15000)",
+            "v.currentTime=Math.min(Math.max(0,t),Math.max(0,(v.duration||t)-.1));await clipOnce(v,'seeked',5000)",
+            "S.chats[chatId]=S.chats[chatId]||[];S.chats[chatId].push(m);$('#ta').value='';save()"
+          ];
+          let failed = false;
+          for (const [name, snippet] of required) {
+            const ok = html.includes(snippet);
+            console.log((ok ? 'PASS: ' : 'FAIL: ') + name);
+            if (!ok) failed = true;
+          }
+          for (const snippet of stale) {
+            const ok = !html.includes(snippet);
+            console.log((ok ? 'PASS: ' : 'FAIL: ') + 'reject stale unsafe implementation: ' + snippet.slice(0, 72));
+            if (!ok) failed = true;
+          }
+          if (failed) process.exit(1);
           NODE
