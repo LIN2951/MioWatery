@@ -7266,7 +7266,7 @@ $('#chat-clip-file').onchange=async e=>{
   if(clipBusy)return toast('上一段还在处理');
   if(!((S.cfg.earBase||S.cfg.base)&&(S.cfg.earKey||S.cfg.key)))return toast('先在 设置 → Voice 里填写「听觉模型」的 API',4200);
   const kind=(/^video\//.test(f.type)||/\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name))?'video':'audio';
-  const chatId=cur,profileId=S.activeUserProfile,chatsRef=S.chats,history=chatsRef[chatId]||(chatsRef[chatId]=[]),taAtStart=$('#ta'),caption=taAtStart?taAtStart.value.trim():'';
+  const chatId=cur,profileId=S.activeUserProfile,chatsRef=S.chats,history=chatsRef[chatId]||(chatsRef[chatId]=[]),caption=$('#ta')?$('#ta').value.trim():'';
   clipBusy=1;
   try{
     const ans=await askText('听哪一段','从第几秒开始听（写 90 或 1:30），默认听 30 秒；留空就从头开始。想指定长度写「起点 时长」，如「90 45」（最长 60 秒）');
