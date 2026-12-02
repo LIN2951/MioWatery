@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { Script } from 'node:vm';
 
 const files = ['index.html', 'sw.js', 'netease/desktop-bridge.js'];
 for (const file of files) {
@@ -9,6 +10,27 @@ for (const file of files) {
 const html = readFileSync('index.html', 'utf8');
 const sw = readFileSync('sw.js', 'utf8');
 const bridge = readFileSync('netease/desktop-bridge.js', 'utf8');
+
+const exportStart = html.indexOf("const html='<!DOCTYPE html>");
+const exportEnd = html.indexOf("xsjDl(new Blob", exportStart);
+if (exportStart < 0 || exportEnd < 0) {
+  throw new Error('Could not locate the chat HTML export template for script-terminator validation.');
+}
+const exportTemplate = html.slice(exportStart, exportEnd);
+if (exportTemplate.includes('</script')) {
+  throw new Error('Chat HTML export template contains an unescaped </script> that can terminate the parent inline script.');
+}
+if (!exportTemplate.includes('<\\\\/script')) {
+  throw new Error('Chat HTML export template must escape every embedded script closing tag.');
+}
+
+const inlineScripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+let checkedInlineScripts = 0;
+for (const [, attrs, source] of inlineScripts) {
+  if (/\\bsrc\\s*=/.test(attrs) || /\\btype\\s*=\\s*["']application\\/json["']/i.test(attrs)) continue;
+  new Script(source, { filename: `index.html:inline-script-${++checkedInlineScripts}` });
+}
+if (!checkedInlineScripts) throw new Error('No inline JavaScript blocks were syntax-checked.');
 
 const tags = (html.match(/<script[^>]*>/g) || [])
   .filter(tag => tag.includes('netease/desktop-bridge.js'));
@@ -23,4 +45,4 @@ if (sw.includes('event.respondWith') ||
 if (!bridge.includes('window.__MIO_NETEASE_DESKTOP_BRIDGE_LOADED__')) {
   throw new Error('NetEase bridge is missing its duplicate-initialization guard.');
 }
-console.log('Release invariants passed: UTF-8, single bridge entry, no SW HTML injection, init guard.');
+console.log(`Release invariants passed: UTF-8, single bridge entry, no SW HTML injection, init guard, escaped export scripts, and ${checkedInlineScripts} inline script syntax checks.`);
