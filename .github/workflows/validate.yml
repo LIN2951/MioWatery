@@ -138,7 +138,15 @@ jobs:
             ['custom community parser tab remains reachable', "if(MC.tab==='custom')return mcxRender(box)"],
             ['dedicated audio hearing model settings remain available', 'Hearing Model（听音频）'],
             ['system-note rows are excluded from model conversation history', '.filter(m=>!banBad(m)&&!m.sysnote)'],
-            ['screenshot output excludes live chat header and composer', 'outer.appendChild(wrap);rows.forEach(r=>add(r,wrap))']
+            ['screenshot output excludes live chat header and composer', 'outer.appendChild(wrap);rows.forEach(r=>add(r,wrap))'],
+            ['multi-select toolbar wraps on narrow screens', '.msg-selectbar{flex-wrap:wrap;gap:4px}'],
+            ['screenshot overlay retains its dedicated top controls', '#shot-ov .so-top button'],
+            ['audio/video clip send entry remains in the chat menu', 'id="pm-clip"'],
+            ['audio/video clip content remains available to AI context', 'function clipNote(m)'],
+            ['photo-text messages remain available to AI context', "if(m.photoText)return '[你发了一张照片"],
+            ['custom MCP request handler remains present', 'async function mxRpc(sv,method,params,note)'],
+            ['hearing model picker retains audio-capable model hints', "modelPicker({input:'c-ear-model'"],
+            ['chat rendering retains scroll-anchor preservation', 'const _nb=box.scrollHeight-box.scrollTop-box.clientHeight<80']
           ];
           const exportStart = html.indexOf('function xsjChatExport(');
           const exportEnd = html.indexOf('\n(function(){\n  if(window.__personaMediaPhotoSlotsBound)', exportStart + 1);
