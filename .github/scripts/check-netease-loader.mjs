@@ -20,22 +20,23 @@ const exportTemplate = html.slice(exportStart, exportEnd);
 if (exportTemplate.includes('</script')) {
   throw new Error('Chat HTML export template contains an unescaped </script> that can terminate the parent inline script.');
 }
-if (!exportTemplate.includes('<\\\\/script')) {
+if (!exportTemplate.includes('<\\/script')) {
   throw new Error('Chat HTML export template must escape every embedded script closing tag.');
 }
 
-const inlineScripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
 let checkedInlineScripts = 0;
 for (const [, attrs, source] of inlineScripts) {
-  if (/\\bsrc\\s*=/.test(attrs) || /\\btype\\s*=\\s*["']application\\/json["']/i.test(attrs)) continue;
-  new Script(source, { filename: `index.html:inline-script-${++checkedInlineScripts}` });
+  if (/\bsrc\s*=/.test(attrs) || /\btype\s*=\s*["']application\/json["']/i.test(attrs)) continue;
+  checkedInlineScripts++;
+  new Script(source, { filename: 'index.html:inline-script-' + checkedInlineScripts });
 }
 if (!checkedInlineScripts) throw new Error('No inline JavaScript blocks were syntax-checked.');
 
 const tags = (html.match(/<script[^>]*>/g) || [])
   .filter(tag => tag.includes('netease/desktop-bridge.js'));
 if (tags.length !== 1 || tags[0] !== '<script src="/netease/desktop-bridge.js" defer>') {
-  throw new Error(`Expected exactly one canonical deferred NetEase bridge tag; found ${tags.length}: ${tags.join(' | ')}`);
+  throw new Error('Expected exactly one canonical deferred NetEase bridge tag; found ' + tags.length + ': ' + tags.join(' | '));
 }
 if (sw.includes('event.respondWith') ||
     sw.includes("addEventListener('fetch'") ||
@@ -45,4 +46,4 @@ if (sw.includes('event.respondWith') ||
 if (!bridge.includes('window.__MIO_NETEASE_DESKTOP_BRIDGE_LOADED__')) {
   throw new Error('NetEase bridge is missing its duplicate-initialization guard.');
 }
-console.log(`Release invariants passed: UTF-8, single bridge entry, no SW HTML injection, init guard, escaped export scripts, and ${checkedInlineScripts} inline script syntax checks.`);
+console.log('Release invariants passed: UTF-8, single bridge entry, no SW HTML injection, init guard, escaped export scripts, and ' + checkedInlineScripts + ' inline script syntax checks.');
