@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { Script } from 'node:vm';
 
 const files = ['index.html', 'sw.js', 'netease/desktop-bridge.js'];
 for (const file of files) {
@@ -32,6 +33,17 @@ if (exportTemplate.includes('netease/desktop-bridge.js')) {
   throw new Error('Exported chat HTML must not inject the Mio desktop bridge into a downloaded transcript.');
 }
 
+const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+let checkedInlineScripts = 0;
+for (const [, attrs, source] of inlineScripts) {
+  if (/\bsrc\s*=/.test(attrs) || /\btype\s*=\s*["']application\/json["']/i.test(attrs)) continue;
+  checkedInlineScripts++;
+  new Script(source, { filename: 'index.html:inline-script-' + checkedInlineScripts });
+}
+if (!checkedInlineScripts) {
+  throw new Error('No inline JavaScript blocks were syntax-checked.');
+}
+
 const bridgeTag = '<script src="/netease/desktop-bridge.js" defer>';
 const bridgeTagCount = html.split(bridgeTag).length - 1;
 if (bridgeTagCount !== 1) {
@@ -45,4 +57,4 @@ if (sw.includes('event.respondWith') ||
 if (!bridge.includes('window.__MIO_NETEASE_DESKTOP_BRIDGE_LOADED__')) {
   throw new Error('NetEase bridge is missing its duplicate-initialization guard.');
 }
-console.log('Release invariants passed: UTF-8, one bridge entry, no SW HTML injection, init guard, and escaped export script terminator.');
+console.log('Release invariants passed: UTF-8, inline JavaScript syntax (' + checkedInlineScripts + ' blocks), one bridge entry, no SW HTML injection, init guard, and escaped export script terminator.');
