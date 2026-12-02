@@ -7206,7 +7206,7 @@ function clipRender(el,m){
   el.addEventListener('click',ev=>{if(ev.target.closest&&ev.target.closest('.clip-media'))return;if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();el.classList.toggle('open')});
 }
 function clipNote(m){const c=m.clip||{};return '[用户发来一段'+(c.kind==='video'?'视频':'音频')+(c.name?'《'+c.name+'》':'')+'的片段（'+(c.range||'')+'）。你是真的听到了这段声音，下面是你听到的内容；请像亲耳听见一样自然地回应，说出你的感受，不要说“记录”“描述”，也不要说自己听不到声音。'+(c.kind==='video'&&m.image?'随附一张这段视频的画面截图。':'')+'\n'+(c.ear||'')+']'+(m.content?'\n'+m.content:'')}
-const clipOnce=(el,ev,ms)=>new Promise((res,rej)=>{let t=0;const off=()=>{clearTimeout(t);el.removeEventListener(ev,ok);el.removeEventListener('error',bad)},ok=()=>{off();res()},bad=()=>{off();rej(new Error('这个文件浏览器读不了'))};el.addEventListener(ev,ok);el.addEventListener('error',bad);if(ms)t=setTimeout(()=>{off();rej(new Error('文件加载超时'))},ms)});
+const clipOnce=(el,ev,ms)=>new Promise((res,rej)=>{let t=0,done=false;const off=()=>{clearTimeout(t);el.removeEventListener(ev,ok);el.removeEventListener('error',bad)},ok=()=>{if(done)return;done=true;off();res()},bad=()=>{if(done)return;done=true;off();rej(new Error('这个文件浏览器读不了'))};if(ev==='loadedmetadata'&&el.readyState>=1){res();return}el.addEventListener(ev,ok);el.addEventListener('error',bad);if(ms)t=setTimeout(()=>{if(done)return;done=true;off();rej(new Error('文件加载超时'))},ms)});
 function clipWav(f,rate){const n=f.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,f[i]));v.setInt16(44+i*2,s<0?s*0x8000:s*0x7fff,true)}return new Uint8Array(b)}
 function clipB64(u){let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
 async function clipDecode(ab){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('浏览器不支持音频解码');const ctx=new AC();try{return await new Promise((res,rej)=>{const p=ctx.decodeAudioData(ab,res,rej);if(p&&p.catch)p.catch(rej)})}finally{try{ctx.close()}catch(_){}}}
@@ -7218,7 +7218,7 @@ async function clipRecord(file,start,len,onTick){
     await clipOnce(v,'loadedmetadata',20000);
     if(ctx.state==='suspended')await ctx.resume().catch(()=>{});
     const src=ctx.createMediaElementSource(v),dst=ctx.createMediaStreamDestination();src.connect(dst);
-    if(start>0){v.currentTime=Math.min(start,Math.max(0,(v.duration||start)-1));await clipOnce(v,'seeked',15000)}
+    if(start>0){const target=Math.min(start,Math.max(0,(v.duration||start)-1));if(Math.abs(v.currentTime-target)>.05){const seek=clipOnce(v,'seeked',15000);v.currentTime=target;await seek}}
     const mr=new MediaRecorder(dst.stream),chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
     const stopped=new Promise(r=>{mr.onstop=r});
     mr.start(500);await v.play();
@@ -7239,7 +7239,7 @@ async function clipFrame(file,t){
     try{await v.play()}catch(_){}
     await wait(250);
     try{v.pause()}catch(_){}
-    try{v.currentTime=Math.min(Math.max(0,t),Math.max(0,(v.duration||t)-.1));await clipOnce(v,'seeked',5000)}catch(_){}
+    try{const target=Math.min(Math.max(0,t),Math.max(0,(v.duration||t)-.1));if(Math.abs(v.currentTime-target)>.05){const seek=clipOnce(v,'seeked',5000);v.currentTime=target;await seek}}catch(_){}
     await wait(150);
     let d=grab();
     if(!d){try{await v.play();await wait(500);v.pause()}catch(_){}d=grab()}
@@ -7266,12 +7266,13 @@ $('#chat-clip-file').onchange=async e=>{
   if(clipBusy)return toast('上一段还在处理');
   if(!((S.cfg.earBase||S.cfg.base)&&(S.cfg.earKey||S.cfg.key)))return toast('先在 设置 → Voice 里填写「听觉模型」的 API',4200);
   const kind=(/^video\//.test(f.type)||/\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name))?'video':'audio';
-  const ans=await askText('听哪一段','从第几秒开始听（写 90 或 1:30），默认听 30 秒；留空就从头开始。想指定长度写「起点 时长」，如「90 45」（最长 60 秒）');
-  if(ans===null)return;
-  const tp=s=>{s=String(s||'').trim();if(!s)return 0;if(s.includes(':'))return s.split(':').reduce((x,y)=>x*60+(Number(y)||0),0);return Number(s)||0};
-  const ps=String(ans).trim().split(/[\s,，]+/).filter(Boolean),st=tp(ps[0]),len=Math.max(3,Math.min(60,ps[1]?tp(ps[1]):30)),chatId=cur;
+  const chatId=cur,profileId=S.activeUserProfile,chatsRef=S.chats,history=chatsRef[chatId]||(chatsRef[chatId]=[]),taAtStart=$('#ta'),caption=taAtStart?taAtStart.value.trim():'';
   clipBusy=1;
   try{
+    const ans=await askText('听哪一段','从第几秒开始听（写 90 或 1:30），默认听 30 秒；留空就从头开始。想指定长度写「起点 时长」，如「90 45」（最长 60 秒）');
+    if(ans===null)return;
+    const tp=s=>{s=String(s||'').trim();if(!s)return 0;if(s.includes(':'))return s.split(':').reduce((x,y)=>x*60+(Number(y)||0),0);return Number(s)||0};
+    const ps=String(ans).trim().split(/[\s,，]+/).filter(Boolean),st=tp(ps[0]),len=Math.max(3,Math.min(60,ps[1]?tp(ps[1]):30));
     toast('正在取声音…',60000);
     let buf=null;
     if(f.size<=(kind==='video'?25:60)*1048576){try{buf=await clipDecode(await f.arrayBuffer())}catch(_){buf=null}}
@@ -7287,8 +7288,12 @@ $('#chat-clip-file').onchange=async e=>{
     const frame=kind==='video'?await clipFrame(f,tstart+seg.dur/2):'';
     const cm={kind,name:f.name.replace(/\.[^.]+$/,'').slice(0,40),range:clipFmt(tstart)+'–'+clipFmt(tstart+seg.dur),ear,s:tstart,e:tstart+seg.dur},cid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     try{await clipPut(cid+'a',new Blob([wav],{type:'audio/wav'}));cm.va=cid+'a';if(kind==='video'&&f.size<=80*1048576){const ty=f.type||(/\.mov$/i.test(f.name)?'video/quicktime':'video/mp4');await clipPut(cid+'v',new Blob([f],{type:ty}));cm.vv=cid+'v'}}catch(err){console.warn('clip store',err)}
-    const m={role:'user',content:$('#ta').value.trim(),clip:cm,t:Date.now()};if(frame)m.image=frame;
-    S.chats[chatId]=S.chats[chatId]||[];S.chats[chatId].push(m);$('#ta').value='';save();if(cur===chatId)draw();toast('已发送，他听到了');
+    if(S.activeUserProfile!==profileId||S.chats!==chatsRef||chatsRef[chatId]!==history)throw new Error('用户资料已切换，媒体已处理但未发送，请切回原资料后重试');
+    const m={role:'user',content:caption,clip:cm,t:Date.now()};if(frame)m.image=frame;
+    history.push(m);S.last=chatId;save();
+    const currentTa=$('#ta');if(cur===chatId&&currentTa&&currentTa.value.trim()===caption){currentTa.value='';currentTa.style.height='auto'}
+    if(cur===chatId)draw();
+    toast('已发送，他听到了');
   }catch(err){console.error(err);toast((err&&err.message)||'音频处理失败',4500)}finally{clipBusy=0}
 };
 {const earLoad=()=>{[['c-ear-base','earBase'],['c-ear-key','earKey'],['c-ear-model','earModel'],['c-ear-prompt','earPrompt']].forEach(([id,k])=>{const x=document.getElementById(id);if(x)x.value=S.cfg[k]||''})};
