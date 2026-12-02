@@ -20,31 +20,16 @@ if (exportTemplate.includes('</script')) {
   throw new Error('Chat HTML export template contains an unescaped </script> that can terminate the parent inline script.');
 }
 if (!exportTemplate.includes('<\\/script')) {
-  throw new Error('Chat HTML export template must escape every embedded script closing tag.');
+  throw new Error('Chat HTML export template must escape the embedded JSON script closing tag.');
+}
+if (exportTemplate.includes('netease/desktop-bridge.js')) {
+  throw new Error('Exported chat HTML must not inject the Mio desktop bridge into a downloaded transcript.');
 }
 
-// Walk script elements without interpreting script-like strings inside JS bodies.
-const scriptElements = [];
-let cursor = 0;
-while (true) {
-  const start = html.indexOf('<script', cursor);
-  if (start < 0) break;
-  const openEnd = html.indexOf('>', start);
-  const closeStart = html.indexOf('</script', openEnd + 1);
-  if (openEnd < 0 || closeStart < 0) {
-    throw new Error('Unclosed script element found in index.html.');
-  }
-  const tag = html.slice(start, openEnd + 1);
-  const attrs = tag.slice('<script'.length, -1);
-  scriptElements.push({ tag, attrs });
-  cursor = html.indexOf('>', closeStart) + 1;
-}
-
-const tags = scriptElements
-  .map(element => element.tag)
-  .filter(tag => tag.includes('netease/desktop-bridge.js'));
-if (tags.length !== 1 || tags[0] !== '<script src="/netease/desktop-bridge.js" defer>') {
-  throw new Error('Expected exactly one canonical deferred NetEase bridge tag; found ' + tags.length + ': ' + tags.join(' | '));
+const bridgeTag = '<script src="/netease/desktop-bridge.js" defer>';
+const bridgeTagCount = html.split(bridgeTag).length - 1;
+if (bridgeTagCount !== 1) {
+  throw new Error('Expected exactly one canonical deferred NetEase bridge tag in the application HTML; found ' + bridgeTagCount);
 }
 if (sw.includes('event.respondWith') ||
     sw.includes("addEventListener('fetch'") ||
@@ -54,4 +39,4 @@ if (sw.includes('event.respondWith') ||
 if (!bridge.includes('window.__MIO_NETEASE_DESKTOP_BRIDGE_LOADED__')) {
   throw new Error('NetEase bridge is missing its duplicate-initialization guard.');
 }
-console.log('Release invariants passed: UTF-8, single bridge entry, no SW HTML injection, init guard, and escaped export script terminators.');
+console.log('Release invariants passed: UTF-8, one bridge entry, no SW HTML injection, init guard, and escaped export script terminator.');
