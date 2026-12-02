@@ -149,19 +149,18 @@ jobs:
           const bridge = fs.readFileSync('netease/desktop-bridge.js', 'utf8');
           const app = fs.readFileSync('netease/app.js', 'utf8');
           const integrationChecks = [
-            ['NetEase close restores the previous Mio view', "if(previousView&&previousView.isConnected)previousView.classList.add('on')"],
-            ['NetEase close falls back to Mio home when previous view is gone', "else document.getElementById('v-home')?.classList.add('on')"],
-            ['NetEase iframe messages are restricted to same-origin source', "e.origin!==location.origin||e.source!==getFrame()?.contentWindow"],
-            ['NetEase desktop icon is installed only once', "grid.querySelector('[data-go=\"netease\"]')"],
-            ['NetEase local audio uses its own IndexedDB database', "indexedDB.open('mio-netease-local-audio',1)"],
-            ['NetEase local audio has an isolated tracks object store', "db.createObjectStore('tracks',{keyPath:'id'})"],
-            ['recently played songs helper exists', 'function recentSongs(){'],
-            ['local music deletion removes stale queue references', 'queue=queue.filter(x=>String(x.id)!==String(id))'],
-            ['role-specific playlists remain isolated by persona id', 'const all=rolePlaylistsRead(),key=String(pid)'],
-            ['companion playback publishes through the desktop bridge', "type:'mio-netease-playback-state'"]
+            [bridge, 'NetEase close restores the previous Mio view', "if(previousView&&previousView.isConnected)previousView.classList.add('on')"],
+            [bridge, 'NetEase close falls back to Mio home when previous view is gone', "else document.getElementById('v-home')?.classList.add('on')"],
+            [bridge, 'NetEase iframe messages are restricted to same-origin source', "e.origin!==location.origin||e.source!==getFrame()?.contentWindow"],
+            [bridge, 'NetEase desktop icon is installed only once', "grid.querySelector('[data-go=\"netease\"]')"],
+            [app, 'NetEase local audio uses its own IndexedDB database', "indexedDB.open('mio-netease-local-audio',1)"],
+            [app, 'NetEase local audio has an isolated tracks object store', "db.createObjectStore('tracks',{keyPath:'id'})"],
+            [app, 'recently played songs helper exists', 'function recentSongs(){'],
+            [app, 'local music deletion removes stale queue references', 'queue=queue.filter(x=>String(x.id)!==String(id))'],
+            [app, 'role-specific playlists remain isolated by persona id', 'const all=rolePlaylistsRead(),key=String(pid)'],
+            [app, 'companion playback publishes through the desktop bridge', "type:'mio-netease-playback-state'"]
           ];
-          const integrationFailed = integrationChecks.filter(([name, snippet]) => {
-            const source = name.startsWith('NetEase') && !name.includes('app') ? bridge : app;
+          const integrationFailed = integrationChecks.filter(([source, name, snippet]) => {
             const ok = source.includes(snippet);
             console.log((ok ? 'PASS: ' : 'FAIL: ') + name);
             return !ok;
