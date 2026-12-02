@@ -110,3 +110,43 @@ jobs:
           });
           if (failed.length) process.exit(1);
           NODE
+      - name: Guard upstream chat/media integration and preserve local data
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const required = [
+            ['audio/video menu button exists', 'id="pm-clip"'],
+            ['audio/video file input exists', 'id="chat-clip-file"'],
+            ['audio/video menu click is bound', "$('#pm-clip').onclick="],
+            ['audio/video file change is bound', "$('#chat-clip-file').onchange="],
+            ['clip messages render in chat bubbles', 'if(m.clip){clipRender(el,m)}'],
+            ['clip messages are included in AI context', "const c0=(m.clip&&m.role==='user')?clipNote(m)"],
+            ['chat rendering preserves the scroll anchor', 'box.__dc=cur;box.__dn=h.length'],
+            ['media operations capture the originating profile and chat', "const chatId=cur,profileId=S.activeUserProfile,chatsRef=S.chats,history=chatsRef[chatId]||(chatsRef[chatId]=[])"],
+            ['media is saved to the captured chat', 'history.push(m);S.last=chatId;save()'],
+            ['draft clearing is limited to the original chat and unchanged text', 'if(cur===chatId&&currentTa&&currentTa.value.trim()===caption)'],
+            ['chat IndexedDB store name is unchanged', 'xiaoshouji-v62-store'],
+            ['large media uses its separate IndexedDB store', "indexedDB.open('xsj-clips',1)"],
+            ['metadata listeners handle already-loaded media', "if(ev==='loadedmetadata'&&el.readyState>=1)"],
+            ['media seek listener is attached before seeking', "const seek=clipOnce(v,'seeked',15000);v.currentTime=target;await seek"],
+            ['video frame seek listener is attached before seeking', "const seek=clipOnce(v,'seeked',5000);v.currentTime=target;await seek"]
+          ];
+          const stale = [
+            "v.currentTime=Math.min(start,Math.max(0,(v.duration||start)-1));await clipOnce(v,'seeked',15000)",
+            "v.currentTime=Math.min(Math.max(0,t),Math.max(0,(v.duration||t)-.1));await clipOnce(v,'seeked',5000)",
+            "S.chats[chatId]=S.chats[chatId]||[];S.chats[chatId].push(m);$('#ta').value='';save()"
+          ];
+          let failed = false;
+          for (const [name, snippet] of required) {
+            const ok = html.includes(snippet);
+            console.log((ok ? 'PASS: ' : 'FAIL: ') + name);
+            if (!ok) failed = true;
+          }
+          for (const snippet of stale) {
+            const ok = !html.includes(snippet);
+            console.log((ok ? 'PASS: ' : 'FAIL: ') + 'reject stale unsafe implementation: ' + snippet.slice(0, 72));
+            if (!ok) failed = true;
+          }
+          if (failed) process.exit(1);
+          NODE
