@@ -24,16 +24,35 @@ if (!exportTemplate.includes('<\\/script')) {
   throw new Error('Chat HTML export template must escape every embedded script closing tag.');
 }
 
-const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+// Walk HTML script elements as the HTML parser does: never scan for a new
+// opening tag until the current raw-text script element has ended.
+const scriptElements = [];
+let cursor = 0;
+while (true) {
+  const start = html.indexOf('<script', cursor);
+  if (start < 0) break;
+  const openEnd = html.indexOf('>', start);
+  const closeStart = html.indexOf('</script', openEnd + 1);
+  if (openEnd < 0 || closeStart < 0) {
+    throw new Error('Unclosed script element found in index.html.');
+  }
+  const tag = html.slice(start, openEnd + 1);
+  const attrs = tag.slice('<script'.length, -1);
+  const source = html.slice(openEnd + 1, closeStart);
+  scriptElements.push({ tag, attrs, source });
+  cursor = html.indexOf('>', closeStart) + 1;
+}
+
 let checkedInlineScripts = 0;
-for (const [, attrs, source] of inlineScripts) {
-  if (/\bsrc\s*=/.test(attrs) || /\btype\s*=\s*["']application\/json["']/i.test(attrs)) continue;
+for (const element of scriptElements) {
+  if (/\bsrc\s*=/.test(element.attrs) || /\btype\s*=\s*["']application\/json["']/i.test(element.attrs)) continue;
   checkedInlineScripts++;
-  new Script(source, { filename: 'index.html:inline-script-' + checkedInlineScripts });
+  new Script(element.source, { filename: 'index.html:inline-script-' + checkedInlineScripts });
 }
 if (!checkedInlineScripts) throw new Error('No inline JavaScript blocks were syntax-checked.');
 
-const tags = (html.match(/<script[^>]*>/g) || [])
+const tags = scriptElements
+  .map(element => element.tag)
   .filter(tag => tag.includes('netease/desktop-bridge.js'));
 if (tags.length !== 1 || tags[0] !== '<script src="/netease/desktop-bridge.js" defer>') {
   throw new Error('Expected exactly one canonical deferred NetEase bridge tag; found ' + tags.length + ': ' + tags.join(' | '));
