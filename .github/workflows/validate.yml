@@ -2,7 +2,7 @@ name: MioWatery code safety checks
 
 on:
   push:
-    branches: [main, feature/netease-music-app]
+    branches: [main, feature/netease-music-app, 'fix/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
