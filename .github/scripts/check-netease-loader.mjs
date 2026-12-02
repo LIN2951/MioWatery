@@ -19,6 +19,12 @@ const exportTemplate = html.slice(exportStart, exportEnd);
 if (exportTemplate.includes('</script')) {
   throw new Error('Chat HTML export template contains an unescaped </script> that can terminate the parent inline script.');
 }
+if (exportTemplate.includes('<script')) {
+  throw new Error('Chat HTML export template contains a raw <script opener that can hijack the parent HTML parser.');
+}
+if (!exportTemplate.includes("<scr'+'ipt type=\"application/json\"")) {
+  throw new Error('Exported JSON script opener must be assembled without a raw <script token.');
+}
 if (!exportTemplate.includes('<\\/script')) {
   throw new Error('Chat HTML export template must escape the embedded JSON script closing tag.');
 }
