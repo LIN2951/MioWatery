@@ -10,11 +10,14 @@ const html = readFileSync('index.html', 'utf8');
 const sw = readFileSync('sw.js', 'utf8');
 const bridge = readFileSync('netease/desktop-bridge.js', 'utf8');
 
-const tags = html.match(/<script\\b[^>]*netease\\/desktop-bridge\\.js[^>]*>/gi) || [];
+const tags = (html.match(/<script[^>]*>/g) || [])
+  .filter(tag => tag.includes('netease/desktop-bridge.js'));
 if (tags.length !== 1 || tags[0] !== '<script src="/netease/desktop-bridge.js" defer>') {
   throw new Error(`Expected exactly one canonical deferred NetEase bridge tag; found ${tags.length}: ${tags.join(' | ')}`);
 }
-if (/event\\.respondWith|addEventListener\\(['"]fetch['"]/.test(sw)) {
+if (sw.includes('event.respondWith') ||
+    sw.includes("addEventListener('fetch'") ||
+    sw.includes('addEventListener("fetch"')) {
   throw new Error('Service Worker must not rewrite/inject HTML; bridge loading belongs to index.html only.');
 }
 if (!bridge.includes('window.__MIO_NETEASE_DESKTOP_BRIDGE_LOADED__')) {
