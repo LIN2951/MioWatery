@@ -80,6 +80,25 @@ jobs:
           node --check netease/app.js
           node --check netease/desktop-bridge.js
 
+      - name: Guard photo-text message recall and quoting
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const checks = [
+            ['recall-last includes assistant photo-text messages', "(z.content||z.image||z.stk||z.photoText)"],
+            ['recalled photo-text messages render their description', "else if(m.photoText)body='<div class=\"rc-body pt-card\">'+esc(m.photoText)+'</div>'"],
+            ['quoted photo-text messages retain their description', "m.photoText?'[照片] '+m.photoText"]
+          ];
+          let failed = false;
+          for (const [name, snippet] of checks) {
+            const ok = html.includes(snippet);
+            console.log((ok ? 'PASS: ' : 'FAIL: ') + name);
+            if (!ok) failed = true;
+          }
+          if (failed) process.exit(1);
+          NODE
+
       - name: Validate JSON configuration files
         run: |
           node <<'NODE'
