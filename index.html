@@ -3436,7 +3436,7 @@ function xsjChatImport(pid){
     try{const txt=await f.text();let raw;
       if(/\.html?$/i.test(f.name)||/^\s*</.test(txt)){const el=new DOMParser().parseFromString(txt,'text/html').getElementById('xsj-data');if(!el)throw new Error('这个 HTML 不是本应用导出的聊天记录');raw=JSON.parse(el.textContent)}else raw=JSON.parse(txt);
       const arr=Array.isArray(raw)?raw:(raw&&raw.chat);
-      if(!Array.isArray(arr)||!arr.every(m=>m&&typeof m==='object'&&typeof m.role==='string'))throw new Error('文件里没有可识别的聊天记录');
+      if(!Array.isArray(arr)||!arr.length||!arr.every(m=>m&&typeof m==='object'&&typeof m.role==='string'))throw new Error('文件里没有可识别的聊天记录');
       const n0=(S.chats[pid]||[]).length;
       iosSheet({title:'导入 '+arr.length+' 条消息到当前聊天',items:[
         {label:'覆盖当前聊天（现有 '+n0+' 条将被替换）',run:()=>{S.chats[pid]=arr;save();draw();toast('已覆盖导入')}},
