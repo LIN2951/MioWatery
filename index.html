@@ -7161,6 +7161,8 @@ function openChatImagePicker(){
 }
 
 $('#pm-image').onclick=()=>window.openChatImagePicker();
+window.__mioChat={blkLocked,blkDeny,P,cur:()=>cur,S:()=>S,$,toast,quote:()=>pendingQuote,clearQuote:r=>{if(pendingQuote===r){pendingQuote=null;if(cur===r.chat)renderQBar()}},save:()=>save(),draw:()=>draw()};
+window.openChatImagePicker=openChatImagePicker;
 $('#chat-photo-direct').onclick=()=>window.openChatImagePicker();
 function send(){
   const ta=$('#ta'),t=ta.value.trim();if(!t||busy)return;
@@ -7435,7 +7437,7 @@ async function gen(){
   const stopStaleGen=()=>{if(genStillOwned())return false;if(THK&&THK.cid===gid&&THK.el===el){if(el&&el.parentNode)el.remove();THK=null}setBusy(0);return true};
   try{
     try{await linksPrefetch(h)}catch(_){}if(stopStaleGen())return;const basePrompt=build(p,h,true,{pre:1});if((S.cfg.memoryMode||'traditional')==='vector'){try{const vm=await vectorMemoryPrompt(p,h);if(stopStaleGen())return;if(vm)basePrompt.push({role:'system',content:vm})}catch(memErr){toast('向量记忆检索失败，本次继续普通聊天：'+memErr.message)}}const prompt=basePrompt.concat([{role:'system',content:'在保持角色人设和自然对话的前提下，请一次性输出严格 JSON，不要 Markdown 代码块，格式为 {"thought":"角色此刻未说出口的内心想法（必填，不能为空）","messages":["第一条独立聊天消息","第二条独立聊天消息"],"reply":"兼容字段","image_prompt":""}。messages 是角色按真实聊天节奏连续发送的消息数组：结合语境，适合分开发的内容就拆成 2-5 条短消息，每条只放一个自然聊天气泡；不要把几句话用换行或一大段塞进同一个气泡。只有确实一句就能说清时才只输出一条。不要机械地每次都拆成多条。reply 可作为 messages 的兼容备用字段。thought 是必填字段：每一次回复都必须写，不能省略、不能留空，不要因为对话简短、气氛平淡或只回一两个字就跳过；写一两句简短的内心活动，要和这次的回复对得上。'+imgPromptRule()+'如果某条回复是针对对话里某一条具体消息的回应（用户说的或你自己之前说的都可以），可以偶尔（不要每条都用）把这一条写成对象 {"text":"回复内容","quote":"被引用消息的原文片段，原样摘抄，不超过30字"}，其余条目仍写成普通字符串。'},{role:'system',content:TRF_PROMPT()},{role:'system',content:LIFE_PROMPT()}].concat(mcxPrompt()).concat([{role:'system',content:vcSystemPrompt()}]).concat(avPrompt(cur)).concat(profPrompt(cur)).concat((window.__callPrompt&&window.__callPrompt(cur))?[{role:'system',content:window.__callPrompt(cur)}]:[]).concat(CC(cur).narrOn?[{role:'system',content:narrPrompt(S.chats[cur])}]:[]).concat(CC(cur).trOn?[{role:'system',content:trMsgPrompt(CC(cur).trTo||'简体中文')}]:[]).concat([{role:'system',content:thkReminder(cur)},{role:'system',content:CHAT_CONTINUITY_RULE}]));
-    {const _t=prTip(p);if(_t)prompt.push({role:'system',content:_t})}{let _n=0;for(let i=h.length-1;i>=0&&h[i].role==='user';i--)_n++;if(_n>1)prompt.push({role:'system',content:'【本轮用户连发了'+_n+'条消息】上面最后一个用户回合里，每一行（或每个「[用户引用了…]」块）都是用户单独发的一条。请逐条回应，每条都要有对应的反应，不要只回最后一句；带「引用」的那条是在回复被引用的旧消息，要针对被引用的内容回应。'})}{const _sl=(typeof stkListAI==='function'?stkListAI():[]).filter(x=>x&&x.src&&(x.description||x.name)).slice(0,80);window.__stkMap={};_sl.forEach((x,i)=>{window.__stkMap['s'+(i+1)]=x.id});prompt.push({role:'system',content:_sl.length?'【表情包】你只能发下面这个列表里真实存在的表情包。想发时，在 messages 里单独加一条对象 {"sticker":"编号"}，编号只能取下表里的 s1、s2 这类值；不要自己编表情包，不要在文字里写「[表情包：…]」「［表情］」这类占位或画面描述。没有合适的就不发，可以用文字或颜文字带过。\n'+_sl.map((x,i)=>'s'+(i+1)+'：'+String(x.description||x.name).slice(0,40)).join('\n'):'【表情包】你现在没有任何可发的表情包。不要在文字里写「[表情包：…]」「［表情］」之类的占位或画面描述；用户要表情包时，如实说这边没有，或用文字、颜文字回应。'})}prompt.push({role:'system',content:ANTI_ECHO});prompt.push({role:'system',content:FMT_RULE+RECALL_RULE});prompt.push({role:'system',content:blkRule(p)});if(redoNote)prompt.push({role:'system',content:redoNote});if(h.length&&h[h.length-1].role==='assistant')prompt.push({role:'user',content:proNudge(p,0,'cont')});{const lm=h[h.length-1];if(lm&&lm.role==='user'&&lm.t&&Date.now()-lm.t>=3600000)prompt.push({role:'system',content:gapNote(lm.t)});else{const _g=gapOpenNote(h);if(_g)prompt.push({role:'system',content:_g})}}window.__lastPrompt={t:Date.now(),id:p.id,msgs:prompt};const raw=await askClean(prompt,chatCfg(p.id));if(stopStaleGen())return;const _rsn=takeRsn();let _rsnU=0;let data=banFilter(parseAI(raw));const _mx=await mcxLoop(prompt,raw,data,p.id);if(stopStaleGen())return;raw=_mx.raw;data=_mx.data
+    {const _t=prTip(p);if(_t)prompt.push({role:'system',content:_t})}{let _n=0;for(let i=h.length-1;i>=0&&h[i].role==='user';i--)_n++;if(_n>1)prompt.push({role:'system',content:'【本轮用户连发了'+_n+'条消息】上面最后一个用户回合里，每一行（或每个「[用户引用了…]」块）都是用户单独发的一条。请逐条回应，每条都要有对应的反应，不要只回最后一句；带「引用」的那条是在回复被引用的旧消息，要针对被引用的内容回应。'})}{const _sl=(typeof stkListAI==='function'?stkListAI():[]).filter(x=>x&&x.src&&(x.description||x.name)).slice(0,80);window.__stkMap={};_sl.forEach((x,i)=>{window.__stkMap['s'+(i+1)]=x.id});prompt.push({role:'system',content:_sl.length?'【表情包】你只能发下面这个列表里真实存在的表情包。想发时，在 messages 里单独加一条对象 {"sticker":"编号"}，编号只能取下表里的 s1、s2 这类值；不要自己编表情包，不要在文字里写「[表情包：…]」「［表情］」这类占位或画面描述。没有合适的就不发，可以用文字或颜文字带过。\n'+_sl.map((x,i)=>'s'+(i+1)+'：'+String(x.description||x.name).slice(0,40)).join('\n'):'【表情包】你现在没有任何可发的表情包。不要在文字里写「[表情包：…]」「［表情］」之类的占位或画面描述；用户要表情包时，如实说这边没有，或用文字、颜文字回应。'})}prompt.push({role:'system',content:ANTI_ECHO});prompt.push({role:'system',content:FMT_RULE+RECALL_RULE});prompt.push({role:'system',content:blkRule(p)});if(redoNote)prompt.push({role:'system',content:redoNote});if(h.length&&h[h.length-1].role==='assistant')prompt.push({role:'user',content:proNudge(p,0,'cont')});{const lm=h[h.length-1];if(lm&&lm.role==='user'&&lm.t&&Date.now()-lm.t>=3600000)prompt.push({role:'system',content:gapNote(lm.t)});else{const _g=gapOpenNote(h);if(_g)prompt.push({role:'system',content:_g})}}window.__lastPrompt={t:Date.now(),id:p.id,msgs:prompt};let raw=await askClean(prompt,chatCfg(p.id));if(stopStaleGen())return;const _rsn=takeRsn();let _rsnU=0;let data=banFilter(parseAI(raw));const _mx=await mcxLoop(prompt,raw,data,p.id);if(stopStaleGen())return;raw=_mx.raw;data=_mx.data
     let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('')}})}if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k]){replies[k]=await narrCN(replies[k]);if(stopStaleGen())return}const replyChatId=gid;let thoughtDone=0,_lastA=null;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(stopStaleGen())return;if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));if(stopStaleGen())return;}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}h.push({role:'assistant',content:_tx,...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(isN?{}:findQuote(h,replyQuotes[idx])),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});_lastA=h[h.length-1];save();if(cur===gid)draw();}try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{profApplyAI(h,data,gid)}catch(_){}try{blkApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}if(S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});if(stopStaleGen())return;h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,imgFail:{prompt:String(data.image_prompt).trim()},t:Date.now()})}}if(!S.cfg.imageEnabled){const _pt=String(data.photo_text||'').trim().slice(0,300);if(_pt){h.push({role:'assistant',content:'',photoText:_pt,t:Date.now()});if(cur===gid)draw()}}save();try{await maybeAutoSummarize(gid)}catch(_){}
   }catch(e){const errorText='请求失败：'+String(e&&e.message||'未知错误');if(THK&&THK.cid===gid&&THK.el&&THK.el.parentNode)THK.el.remove();THK=null;h.push({role:'assistant',content:errorText,errorMessage:true,t:Date.now()});save();setBusy(0);if(cur===gid)draw();return}
   setBusy(0);if(cur===gid)draw();
@@ -11246,7 +11248,7 @@ function dcwGallery(page){
  const hid=DCW_BUILT.filter(b=>b.p===page&&d.hidden.includes(b.k));
  const row=(l,sub,k)=>'<button type="button" class="gr" data-k="'+k+'"><span class="l">'+esc(l)+'</span><span class="r">'+esc(sub||'')+'</span><i>›</i></button>';
  let h='<div class="dcw-sh tall"><div class="gh"><b>添加组件 · 第'+page+'屏</b><button type="button" class="gx" data-k="x" aria-label="关闭">✕</button></div><div class="gb">';
- h+='<div class="gg">'+row('新建组件','HTML + CSS + JS，随便做','new')+row('导入组件','文件或粘贴代码','imp')+'</div>';
+ h+='<div class="gg">'+row('新建组件','HTML + CSS + JS，随便做','new')+row('导入组件','文件或粘贴代码','imp')+row('从仓库导入','直接导入仓库里的小组件','repo')+'</div>';
  if(hid.length)h+='<div class="gt">找回原有组件</div><div class="gg">'+hid.map(b=>row(b.n,'点击找回','h:'+b.k)).join('')+'</div>';
  if(d.wlib.length)h+='<div class="gt">我的组件</div><div class="gg">'+d.wlib.map(L=>row(L.name||'未命名',dcwSz(L),'l:'+L.id)).join('')+'</div>';
  h+='<div class="gt">模板</div><div class="gg">'+DCW_TPL.map((t,i)=>row(t.name,dcwSz(t),'t:'+i)).join('')+'</div>';
@@ -11255,7 +11257,7 @@ function dcwGallery(page){
  ov.addEventListener('click',e=>{if(e.target===ov){ov.remove();return}const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
   if(k==='x'){ov.remove();return}
   if(k==='new'){ov.remove();dcwEditor({page});return}
-  if(k==='imp'){dcwImportMenu();return}
+  if(k==='imp'){dcwImportMenu();return}if(k==='repo'){xrRepoImport('widget','从仓库导入小组件');return}
   if(k.startsWith('h:')){const key=k.slice(2);d.hidden=d.hidden.filter(x=>x!==key);save();dcwApply();dcwRefreshUI();ov.remove();toast('已找回');return}
   if(k.startsWith('l:')){const L=d.wlib.find(x=>x.id===k.slice(2));if(L){ov.remove();dcwAddTo(L,page)}return}
   if(k.startsWith('t:')){const t=DCW_TPL[+k.slice(2)];const L={id:uid(),name:t.name,html:t.html,css:t.css,js:t.js||'',h:t.h,wp:t.wp,w:t.wp<75?'half':'full',perm:false};d.wlib.push(L);ov.remove();dcwAddTo(L,page)}});
@@ -11363,7 +11365,7 @@ function dcwAugment(sW){
  const mk=(t,c,h)=>{const e=document.createElement(t);e.className=c;if(h!=null)e.innerHTML=h;return e};
  const row=(l,sub,fn)=>{const b=mk('button','dci-row','<span class="l">'+esc(l)+'</span><span class="r">'+esc(sub||'')+'</span><i class="ch">›</i>');b.type='button';b.onclick=fn;return b};
  const grp=(...n)=>{const e=mk('div','dci-g');n.forEach(x=>e.appendChild(x));return e};
- const nodes=[mk('div','dci-h','自定义组件'),grp(row('新建组件','',()=>dcwEditor({})),row('导入组件','',dcwImportMenu),row('导出全部组件',d.wlib.length?d.wlib.length+' 个':'',()=>dcwExport(d.wlib,'小手机组件')))];
+ const nodes=[mk('div','dci-h','自定义组件'),grp(row('新建组件','',()=>dcwEditor({})),row('导入组件','',dcwImportMenu),row('从仓库导入','',()=>xrRepoImport('widget','从仓库导入小组件')),row('导出全部组件',d.wlib.length?d.wlib.length+' 个':'',()=>dcwExport(d.wlib,'小手机组件')))];
  if(d.wlib.length)nodes.push(mk('div','dci-h','我的组件库'),grp(...d.wlib.map(L=>row(L.name||'未命名',dcwSz(L),()=>dcwLibMenu(L)))));
  else nodes.push(mk('div','dci-f','还没有自定义组件。点“新建”，或在桌面长按空白处添加。'));
  nodes.push(mk('div','dci-h','桌面原有组件'),grp(...DCW_BUILT.map(b=>row(b.n+' · 第'+b.p+'屏',d.hidden.includes(b.k)?'已移除':'显示中',()=>{if(d.hidden.includes(b.k))d.hidden=d.hidden.filter(x=>x!==b.k);else d.hidden.push(b.k);save();dcwApply();renderDesktopCustomizer()}))),mk('div','dci-f','点一下可移除或找回；也可以在桌面长按组件、长按空白处来操作。'));
@@ -12025,7 +12027,7 @@ async function xrImportWork(w0){
   }
  }catch(e){if(e.cancel){if(!n&&!skip)toast('已取消导入');if(!n&&!skip)return}else notes.push(e.message||'导入失败')}
  if(n||skip){
-  try{if(w.cat==='other'||w.cat==='world')rWorlds();if(w.cat==='other'||w.cat==='preset')prBody();if(w.cat==='other'||w.cat==='persona')ctcList();if(w.cat==='other'||w.cat==='theme')renderDesktopCustomizer();if(w.cat==='other'||w.cat==='widgets')dcwRefreshUI()}catch(e){}
+  try{if(w.cat==='other'||w.cat==='world')rWorlds();if(w.cat==='other'||w.cat==='preset')prBody();if(w.cat==='other'||w.cat==='persona')ctcList();if(w.cat==='other'||w.cat==='theme')renderDesktopCustomizer();if(w.cat==='other'||w.cat==='widget')dcwRefreshUI()}catch(e){}
   const labels=w.cat==='other'?[...new Set(await Promise.all(w.files.map(xrDetectOtherType)))].filter(Boolean).map(k=>dest[k]||xrCatName(k)).join('、'):xrCatName(w.cat);
   xrReport(labels||'我的内容',n,skip,notes,extra);return;
  }
@@ -12490,6 +12492,10 @@ async function xrPlazaDetail(it){const wrap=$('#v-repo .of-wrap');if(!wrap)retur
  const rp=g('#xp-r');if(rp)rp.onclick=async()=>{const why=await xrAsk('举报原因',[['违规或不适内容','违规或不适内容'],['抄袭 / 冒名','抄袭或冒名'],['垃圾信息','垃圾信息'],['其他','其他']]);if(!why)return;
   try{await xrApi('/api/works/'+it.id+'/report',xrJsonOpt('POST',{reason:why}));toast('已举报，谢谢。多人举报后作品会被自动隐藏',3600);rp.remove()}catch(e){toast('举报失败：'+e.message,4200)}};
 }
+/* 后面几段独立脚本（聊天恢复 / 实况照片等）要用到主程序里的变量：先开放，再在主程序就绪后运行它们 */
+(()=>{const def=(n,g,st)=>{try{Object.defineProperty(window,n,{configurable:true,get:g,set:st||(()=>{})})}catch(e){}};
+def('P',()=>P);def('S',()=>S);def('ctcEdit',()=>ctcEdit);def('draw',()=>draw);def('esc',()=>esc);def('fvFind',()=>fvFind);def('fvToggle',()=>fvToggle);def('iosSheet',()=>iosSheet);def('openPhotoDownloadSheet',()=>openPhotoDownloadSheet);def('removePhotoFromMessage',()=>removePhotoFromMessage);def('save',()=>save);def('saveNow',()=>saveNow);def('setAvatarFromMessage',()=>setAvatarFromMessage);def('showMsgMenu',()=>showMsgMenu);def('toast',()=>toast);def('blkLocked',()=>blkLocked);def('blkDeny',()=>blkDeny);def('renderQBar',()=>renderQBar);def('$',()=>$);def('$$',()=>$$);def('cur',()=>cur,v=>{cur=v});def('pendingQuote',()=>pendingQuote,v=>{pendingQuote=v});def('bub',()=>bub,v=>{bub=v});
+document.querySelectorAll('script[type="text/mio-late"]').forEach(el=>{try{const n=document.createElement('script');n.textContent=el.textContent;el.after(n)}catch(e){console.error('late script',el.id,e)}})})();
 })();
 </script>
 
@@ -14772,7 +14778,7 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 #contact-tools .ct-filter.on{background:var(--ink);color:var(--bg);font-weight:650}
 #abody .row[hidden],#abody .sec[hidden]{display:none!important}
 </style>
-<script id="contact-list-enhancements-v1">
+<script type="text/mio-late" id="contact-list-enhancements-v1">
 (function(){
   if(typeof rApp!=='function'||typeof S==='undefined'||!document.getElementById('abody'))return;
   const baseRender=rApp;
@@ -14886,7 +14892,7 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 
 
 
-<script id="chat-restoration-2026-11-30">
+<script type="text/mio-late" id="chat-restoration-2026-11-30">
 (function(){
   try{
     if(/Android/i.test(navigator.userAgent||'')){
@@ -14979,7 +14985,7 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 #fv-photo-gallery .fv-g-prev[hidden],#fv-photo-gallery .fv-g-next[hidden]{display:none}
 #fv-photo-gallery .fv-g-count{position:absolute;top:calc(env(safe-area-inset-top,0px) + 26px);left:50%;transform:translateX(-50%);color:#fff;font-size:13px}
 </style>
-<script id="chat-tools-restore-2026-11-30">
+<script type="text/mio-late" id="chat-tools-restore-2026-11-30">
 (function(){
   const baseBub=window.bub;
   if(typeof baseBub==='function'){
@@ -15027,7 +15033,7 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 .chat-audio-play.playing .voice-arrow{opacity:.5}
 </style>
 
-<script id="chat-live-photo-restore-2026-11-30">
+<script type="text/mio-late" id="chat-live-photo-restore-2026-11-30">
 (function(){
   const readImage=file=>new Promise((resolve,reject)=>{
     const r=new FileReader();r.onload=()=>typeof r.result==='string'&&r.result.startsWith('data:image/')?resolve(r.result):reject(new Error('图片格式无法读取'));r.onerror=()=>reject(r.error||new Error('图片读取失败'));r.onabort=()=>reject(new Error('图片读取已取消'));r.readAsDataURL(file);
@@ -15051,9 +15057,11 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
     }finally{v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(url)}
   }
   window.openChatImagePicker=function(){
-    if(blkLocked(P(cur)))return blkDeny(P(cur));
+    const M=window.__mioChat;if(!M)return;const {toast,$}=M;
+    const cur=M.cur(),S=M.S();
+    if(M.blkLocked(M.P(cur)))return M.blkDeny(M.P(cur));
     const chatId=cur,profileId=S.activeUserProfile,chatMap=S.chats,history=chatMap[chatId]||(chatMap[chatId]=[]);
-    const ta=$('#ta'),caption=ta?ta.value.trim():'',quoteRef=pendingQuote&&pendingQuote.chat===chatId?pendingQuote:null;
+    const ta=$('#ta'),caption=ta?ta.value.trim():'',pq=M.quote(),quoteRef=pq&&pq.chat===chatId?pq:null;
     const quoteData=quoteRef?{quote:{role:quoteRef.role,text:quoteRef.text,t:quoteRef.t}}:{};
     const input=document.createElement('input');input.type='file';input.accept='image/*,video/quicktime,video/mp4,video/*';input.multiple=true;
     input.style.cssText='position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(input);
@@ -15070,11 +15078,11 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
           }
         }
         if(!images.length)return toast('没有读取到可发送的照片');
-        if(S.activeUserProfile!==profileId||S.chats!==chatMap||chatMap[chatId]!==history)return toast('用户资料或聊天数据已切换，照片未发送，请重新选择');
+        const S2=M.S();if(S2.activeUserProfile!==profileId||S2.chats!==chatMap||chatMap[chatId]!==history)return toast('用户资料或聊天数据已切换，照片未发送，请重新选择');
         history.push({role:'user',content:caption,images,t:Date.now(),...(liveFrames.length?{liveFrames,isLivePhoto:true}:{}),...quoteData});
-        if(quoteRef&&pendingQuote===quoteRef){pendingQuote=null;if(cur===chatId)renderQBar()}
-        if(cur===chatId&&ta&&ta.value.trim()===caption){ta.value='';ta.style.height='auto'}
-        save();if(cur===chatId)draw();
+        if(quoteRef)M.clearQuote(quoteRef);
+        if(M.cur()===chatId&&ta&&ta.value.trim()===caption){ta.value='';ta.style.height='auto'}
+        M.save();if(M.cur()===chatId)M.draw();
         toast(liveFrames.length?'已发送动态照片，角色将结合多帧画面识别内容':'已发送 '+images.length+' 张照片');
       }catch(err){toast('照片读取失败，未发送：'+(err&&err.message||'请重试'))}
     },{once:true});
