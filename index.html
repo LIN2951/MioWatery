@@ -2572,6 +2572,7 @@ setTimeout(function(){finish(false)},7600);
 #v-repo .of-ov .of-fan .xr-imp{display:block;width:100%;margin:0 0 12px;padding:13px 16px;font-size:15px}
 #v-repo .of-ov .of-fan textarea.xr-di{display:block;width:100%;min-height:96px;max-height:none;border:0;background:none;color:var(--ink);padding:0;border-radius:0;font-size:15px;line-height:1.6;font-family:inherit;resize:vertical;outline:0}
 #v-repo .of-r .v{color:var(--sub);font-size:14px}
+.xr-pick.xr-rp{z-index:10400}
 .xr-pick{position:fixed;inset:0;z-index:10050;background:var(--shade,rgba(0,0,0,.4));display:flex;justify-content:center}
 .xr-pi{width:100%;max-width:560px;height:100%;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;padding-top:var(--sat,env(safe-area-inset-top,0px));box-sizing:border-box}
 .xr-ph{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px 10px}
@@ -3149,7 +3150,7 @@ setTimeout(function(){finish(false)},7600);
   <div class="wb-searchline" id="wb-searchline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="wb-search" type="search" placeholder="搜索已加入的世界书"><button id="wb-search-close" type="button" aria-label="关闭搜索">×</button></div>
   <div class="wb-body"><div class="wb-intro"><div class="wb-kicker">YOUR LIBRARY</div><h2>世界书</h2><p>收纳世界背景、人物关系与故事规则。</p></div><div id="wlist"></div></div>
   <div class="wb-bottom"><div class="wb-scope-switch" role="tablist" aria-label="世界书范围"><button type="button" class="on" data-wb-scope="global">全局世界书</button><button type="button" data-wb-scope="contact">局部世界书</button></div><button class="wb-search-btn" id="wb-search-btn" type="button" aria-label="搜索世界书"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button></div>
-  <div class="wb-action-menu" id="wb-action-menu"><button type="button" id="import-worlds">导入世界书</button><button type="button" id="wb-export">导出世界书</button><button type="button" id="wb-reset-builtin">恢复内置世界书</button><button type="button" id="wb-newcat">新建分类</button><button type="button" id="addw">新增世界书</button></div>
+  <div class="wb-action-menu" id="wb-action-menu"><button type="button" id="wb-repo-import">从仓库导入</button><button type="button" id="import-worlds">导入世界书</button><button type="button" id="wb-export">导出世界书</button><button type="button" id="wb-reset-builtin">恢复内置世界书</button><button type="button" id="wb-newcat">新建分类</button><button type="button" id="addw">新增世界书</button></div>
 </section>
 
 <section class="view" id="v-settings">
@@ -8113,6 +8114,7 @@ initWorldbookLibrary();
 $('#addw').onclick=()=>{$('#wb-action-menu')?.classList.remove('on');const w={id:uid(),title:'',keys:'',content:'',on:true,scope:worldbookScope,cat:wbCat||'',trigger:'global',position:'after',contacts:[]};S.worlds.push(w);save();editWorld(w)};
 $('#wb-newcat').onclick=async()=>{$('#wb-action-menu')?.classList.remove('on');const v=await sgPrompt('新建分类','','分类名称');if(v===null)return;const n=v.trim();if(!n)return;if(wbCatList(worldbookScope).some(c=>c.name===n))return toast('已有同名分类');S.wbCats.push({id:uid(),name:n,scope:worldbookScope});save();wbCat='';rWorlds();toast('已新建分类：'+n)};
 $('#wb-reset-builtin').onclick=()=>{if(!confirm('恢复内置世界书？被删除的内置条目会加回来，内置条目的内容和设置会还原为默认。'))return;ensureBuiltinWb(true);save();rWorlds()};
+$('#wb-repo-import').onclick=()=>{$('#wb-action-menu')?.classList.remove('on');xrRepoImport('world','从仓库导入世界书')};
 $('#import-worlds').onclick=()=>{$('#wb-action-menu')?.classList.remove('on');xrImportFiles('world')};
 $('#wb-export').onclick=()=>{$('#wb-action-menu')?.classList.remove('on');xrExportPick('world')};
 
@@ -11495,7 +11497,7 @@ function dctImportMenu(){
 function dctPackUI(){
  const mk=(t,c,h)=>{const e=document.createElement(t);e.className=c;if(h!=null)e.innerHTML=h;return e};
  const row=(l,sub,fn)=>{const b=mk('button','dci-row','<span class="l">'+esc(l)+'</span><span class="r">'+esc(sub||'')+'</span><i class="ch">›</i>');b.type='button';b.onclick=fn;return b};
- const g=mk('div','dci-g');g.appendChild(row('保存当前美化','命名并保存当前壁纸、图标、组件和摆放',dctSaveCurrentTheme));g.appendChild(row('导出当前桌面美化','壁纸 · 图标 · 组件 · 摆放',dctExport));g.appendChild(row('导入美化包','文件或粘贴代码',dctImportMenu));g.appendChild(row('我的美化方案',dctThemeList().length+' 套 · 可随时切换',dctThemeLibrary));
+ const g=mk('div','dci-g');g.appendChild(row('保存当前美化','命名并保存当前壁纸、图标、组件和摆放',dctSaveCurrentTheme));g.appendChild(row('导出当前桌面美化','壁纸 · 图标 · 组件 · 摆放',dctExport));g.appendChild(row('从仓库导入','直接导入仓库里的桌面美化',()=>xrRepoImport('desktop','从仓库导入桌面美化')));g.appendChild(row('导入美化包','文件或粘贴代码',dctImportMenu));g.appendChild(row('我的美化方案',dctThemeList().length+' 套 · 可随时切换',dctThemeLibrary));
  return[mk('div','dci-h','美化包'),g,mk('div','dci-f','把现在的壁纸、软件图标、小组件、自定义组件和摆放位置打包成一个文件，发给别人就能一键换上同样的桌面。导入会替换你当前的桌面美化。')]}
 /* --- 长按桌面空白处 / 不可拖动的组件 --- */
 (function(){
@@ -11818,7 +11820,7 @@ const xrParse=t=>{try{const j=JSON.parse(t);return j&&typeof j==='object'?j:null
 const xrFileOf=(name,mime,text)=>({name,mime:mime||'text/plain',text});
 
 /* ---- 文件读写 ---- */
-function xrPick(cb,opts){const i=document.createElement('input');i.type='file';if(opts&&opts.multiple)i.multiple=true;if(opts&&opts.accept)i.accept=opts.accept;i.onchange=()=>{const fs=[...(i.files||[])];if(fs.length)cb(fs)};i.click()}
+function xrPick(cb,opts){const i=document.createElement('input');i.type='file';i.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';if(opts&&opts.multiple)i.multiple=true;if(opts&&opts.accept)i.accept=opts.accept;const done=()=>setTimeout(()=>i.remove(),60000);i.onchange=()=>{const fs=[...(i.files||[])];done();if(fs.length)cb(fs)};i.oncancel=()=>i.remove();document.body.appendChild(i);i.click();done()}
 /* ---- 图片：上传时压缩 + 预览缩略图 ---- */
 const xrIsImg=f=>!!f&&f.enc==='b'&&/^image\//.test(f.mime||'');
 function xrImgScale(blob,max,type,q,bg){return new Promise((ok,no)=>{const u=URL.createObjectURL(blob),im=new Image();
@@ -11990,12 +11992,21 @@ function xrReport(label,n,skip,notes,extra){
  toast(parts.join('，'),4200)}
 function xrImportFiles(cat){xrPick(async fs=>{let n=0,skip=0,notes=[],extra='';
  for(const f of fs){if(XR[cat].unpackAtt&&/^image\//.test(f.type||'')){try{const r=await XR[cat].unpackAtt(await xrStickerAtt(f),'导入的表情包');n+=r.n||0;skip+=r.skip||0}catch(e){notes.push(e.message)}continue}
+  if(!XR[cat].unpackAtt&&xrIsPhotoName(f.name,f.type)&&!/\.png$/i.test(f.name)){notes.push(f.name+'：是图片，已跳过');continue}
   const t=await xrFileText(f);if(!t.trim()){notes.push(f.name+' 没读到文字');continue}
   const r=await XR[cat].unpack(t,xrBase(f.name));if(r.cancel)return;n+=r.n||0;skip+=r.skip||0;if(r.bad)notes.push(f.name+'：'+r.bad);if(r.note)extra=r.note}
  xrReport(xrCatName(cat),n,skip,notes,extra)},{multiple:true})}
-async function xrImportWork(w){
- const C=XR[w.cat];if(!C)return toast('「其他」分区的附件只能下载');
- if(!w.files.length)return toast('这个作品没有附件');
+const xrIsPhotoName=(name,mime)=>/^image\//i.test(mime||'')||/\.(png|jpe?g|gif|webp|bmp|heic|heif|avif|svg)$/i.test(name||'');
+const xrIsPhoto=a=>!!a&&xrIsPhotoName(a.name,a.mime);
+/* 作品附件里只挑可导入的文件：人设/世界书等作品带的照片不导入；表情包分区的图片才是内容；整个作品只有 PNG 时才当作角色卡尝试 */
+function xrImportable(w){const all=w.files||[];if(w.cat==='sticker')return{files:all,skipped:0};
+ const real=all.filter(a=>!xrIsPhoto(a));if(real.length)return{files:real,skipped:all.length-real.length};
+ return{files:(w.cat==='persona'||w.cat==='world')?all.filter(a=>/\.png$/i.test(a.name||'')||a.mime==='image/png'):[],skipped:0}}
+async function xrImportWork(w0){
+ const C=XR[w0.cat];if(!C&&w0.cat!=='other')return toast('这个分区的附件只能下载');
+ if(!(w0.files||[]).length)return toast('这个作品没有附件');
+ const pick=xrImportable(w0);if(!pick.files.length)return toast('这个作品里只有图片，没有可导入的文件；图片不会被导入',4200);
+ const w=Object.assign({},w0,{files:pick.files});
  let n=0,skip=0,notes=[],extra='',dest={theme:'我的美化方案',widgets:'我的小组件',world:'世界书',preset:'预设',persona:'人设',sticker:'表情包',voice:'心声预设'};
  const importOne=async(a,cat)=>{
   if(cat==='theme'){const t=await xrText(a),r=dctSaveTheme(t,w.title||xrBase(a.name));if(r.n)n+=r.n;if(r.skip)skip++;if(r.bad)notes.push(a.name+'：'+r.bad);return}
@@ -12012,7 +12023,7 @@ async function xrImportWork(w){
    if(!cat){notes.push(a.name+'：无法识别格式，仍可单独下载');continue}
    await importOne(a,cat);
   }
- }catch(e){if(e.cancel)return;notes.push(e.message||'导入失败')}
+ }catch(e){if(e.cancel){if(!n&&!skip)toast('已取消导入');if(!n&&!skip)return}else notes.push(e.message||'导入失败')}
  if(n||skip){
   try{if(w.cat==='other'||w.cat==='world')rWorlds();if(w.cat==='other'||w.cat==='preset')prBody();if(w.cat==='other'||w.cat==='persona')ctcList();if(w.cat==='other'||w.cat==='theme')renderDesktopCustomizer();if(w.cat==='other'||w.cat==='widgets')dcwRefreshUI()}catch(e){}
   const labels=w.cat==='other'?[...new Set(await Promise.all(w.files.map(xrDetectOtherType)))].filter(Boolean).map(k=>dest[k]||xrCatName(k)).join('、'):xrCatName(w.cat);
@@ -12023,6 +12034,31 @@ async function xrImportWork(w){
 function xrExportFiles(cat,ids,title){const fl=XR[cat].pack(ids,title);if(!fl.length)return toast('没有可导出的内容');
  fl.forEach((f,i)=>setTimeout(()=>xsjDl(new Blob([f.text],{type:(f.mime||'text/plain')+';charset=utf-8'}),f.name),i*400));toast('已导出 '+fl.length+' 个文件')}
 async function xrExportPick(cat,title,pre){const ids=await xrPicker({title:title||('选择要导出的'+xrCatName(cat)),items:XR[cat].items(),ok:'导出',empty:'还没有可导出的'+xrCatName(cat)});if(ids)xrExportFiles(cat,ids)}
+
+
+/* ---- 在世界书 / 桌面美化里直接从仓库导入（不用先下载再选文件） ---- */
+function xrRepoImport(cat,title){
+ document.querySelectorAll('.xr-pick.xr-rp').forEach(x=>x.remove());
+ const label=xrCatName(cat),m=document.createElement('div');m.className='xr-pick xr-rp';
+ m.innerHTML='<div class="xr-pi"><div class="xr-ph"><button type="button" data-x>关闭</button><b>'+esc(title||('从仓库导入'+label))+'</b><span style="width:32px"></span></div><div class="xr-pb"><div class="of-seg" id="xrp-seg" style="margin:0 0 12px"><i class="of-pill" id="xrp-pill"></i><button class="on" data-t="mine" type="button">我的仓库</button><button data-t="plaza" type="button">广场</button></div><div class="of-g" id="xrp-list"></div><p class="of-hint" id="xrp-hint"></p></div></div>';
+ document.body.appendChild(m);
+ const list=m.querySelector('#xrp-list'),hint=m.querySelector('#xrp-hint');let tab='mine',tok=0;
+ const close=()=>m.remove();m.querySelector('[data-x]').onclick=close;m.addEventListener('click',e=>{if(e.target===m)close()});
+ const row=(id,w,sub)=>'<div class="of-r" data-id="'+esc(id)+'"><div class="of-wbt"><b>'+esc(w.title||'未命名')+'</b><small>'+esc(sub)+'</small></div><button class="of-mini" data-xrgo type="button">导入</button></div>';
+ const draw=async()=>{const my=++tok;m.querySelector('#xrp-pill').style.transform=tab==='plaza'?'translateX(100%)':'';m.querySelectorAll('#xrp-seg button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  if(tab==='mine'){const ws=RPO().works.filter(w=>w.cat===cat&&w.files&&w.files.length).sort((a,b)=>(b.ts||0)-(a.ts||0));
+   list.innerHTML=ws.map(w=>row(w.id,w,(w.author||'佚名')+' · '+xrImportable(w).files.length+' 个可导入文件')).join('')||'<div class="of-r"><span class="v">我的仓库里还没有「'+esc(label)+'」作品，可以去「广场」找，或在仓库里上传</span></div>';
+   hint.textContent='只会导入作品里的文件，附带的图片不会导入。';return}
+  list.innerHTML='<div class="of-r"><span class="v">加载中…</span></div>';hint.textContent='';
+  try{const j=await xrApi('/api/works?limit=60&cat='+encodeURIComponent(cat),{headers:{'X-Device-Id':xrDev()}});if(my!==tok)return;XRS.pl=j.works||[];
+   list.innerHTML=XRS.pl.map(w=>row(w.id,w,(w.author||'佚名')+(w.poster&&w.poster.name?' · '+w.poster.name:''))).join('')||'<div class="of-r"><span class="v">广场上还没有「'+esc(label)+'」作品</span></div>';
+   hint.textContent='点「导入」会直接下载并导入到「'+label+'」，不会保存到你的仓库。'}
+  catch(e){if(my!==tok)return;list.innerHTML='<div class="of-r"><span class="v">连不上仓库服务器：'+esc(e.message)+'</span></div>'}};
+ m.querySelector('#xrp-seg').onclick=e=>{const b=e.target.closest('[data-t]');if(b&&b.dataset.t!==tab){tab=b.dataset.t;draw()}};
+ list.onclick=async e=>{const r=e.target.closest('[data-id]');if(!r||!e.target.closest("[data-xrgo]"))return;const id=r.dataset.id;
+  if(tab==='mine'){const w=RPO().works.find(x=>x.id===id);if(w){await xrImportWork(w);if(cat==='world'&&!document.body.contains(m))return;close()}}
+  else{const it=XRS.pl.find(x=>x.id===id);if(it){await xrPlazaImport(it);close()}}};
+ draw()}
 
 /* ---- 仓库数据与页面 ---- */
 const XRS={cat:'all',q:'',tab:'mine',pl:[]};
