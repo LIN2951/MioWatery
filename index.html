@@ -8996,7 +8996,7 @@ function msResultsHTML(){
  if(MS.err)return `<div class="ms-e">${esc(MS.err)}</div>`;
  if(!MS.q)return `<div class="ms-h">热门搜索</div><div class="ms-chips">${MS_HOT.map(h=>`<button data-ms-hot="${esc(h)}">${esc(h)}</button>`).join('')}</div>`;
  if(!MS.results.length)return '<div class="ms-e">没有找到相关歌曲</div>';
- return `<div class="ms-h">歌曲${rpSvg('chr')}</div><div class="ms-ls">${MS.results.map((t,i)=>msRow(t,'s',i)).join('')}</div><p class="ms-note">在线歌曲为 30 秒试听片段</p>`;
+ return `<div class="ms-h">歌曲${rpSvg('chr')}</div><div class="ms-ls">${MS.results.map((t,i)=>msRow(t,'s',i)).join('')}</div>${provOn()?'':'<p class="ms-note">在线歌曲为 30 秒试听片段</p>'}`;
 }
 const msDiscover=()=>`<div class="ms-sbar"><div class="ms-search">${rpSvg('se')}<input id="ms-q" placeholder="搜索歌曲、艺人" value="${esc(MS.q)}" autocomplete="off" enterkeyhint="search"></div><button class="ms-cancel" data-ms-searchcancel>取消</button></div><div id="ms-results">${msResultsHTML()}</div>`;
 const msSkel=()=>`<div class="ms-sk"><div class="l s"></div><div class="l"></div><div class="l m"></div><div class="blk"></div><div class="l h"></div>${Array.from({length:4},()=>'<div class="rw"><i></i><div><div class="l"></div><div class="l m"></div></div></div>').join('')}</div>`;
@@ -9015,6 +9015,168 @@ async function qqApi(path,body){
  finally{clearTimeout(to)}
 }
 const msQQ=s=>({id:'qq'+s.mid,mid:s.mid,title:s.title,artist:s.artist,album:s.album||'',art:s.art||'',duration:s.duration||0,src:'qq',mediaMid:s.mediaMid||'',type:s.type||0,vip:!!s.vip});
+/* ===== 音乐平台切换：QQ 音乐 / 网易云音乐 ===== */
+const MS_NE_BASE=''; // 可在此预设你部署的网易云 API（NeteaseCloudMusicApi）地址，如 https://ne.你的域名.com ；留空则第一次连接时弹窗填写
+const msProv=()=>msM().prov==='ne'?'ne':'qq';
+const msProvName=p=>(p||msProv())==='ne'?'网易云音乐':'QQ 音乐';
+const neCfg=()=>msM().ne||{};
+const neOn=()=>{const c=neCfg();return !!(c.base&&c.cookie)};
+const provOn=()=>msProv()==='ne'?neOn():qqOn();
+const msOnline=t=>!!t&&(t.src==='qq'||t.src==='ne');
+let neSeq=0;
+const msSleep=ms=>new Promise(z=>setTimeout(z,ms));
+async function neApi(path,body,opt){
+ const c=neCfg();opt=opt||{};
+ const base=String(opt.base||c.base||'').replace(/\/+$/,'');if(!base)throw new Error('还没有填写网易云接口地址');
+ const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),opt.timeout||25000);
+ try{
+  const b=Object.assign({},body||{});if(!opt.noCookie&&c.cookie)b.cookie=c.cookie;b.timestamp=Date.now();if(c.cnip!==false)b.randomCNIP='true'; // 部署在海外（如 Vercel）时用国内随机 IP 请求网易云
+  const fd=new URLSearchParams();Object.keys(b).forEach(k=>fd.append(k,String(b[k])));
+  const r=await fetch(base+path+'?timestamp='+(Date.now()*10+(neSeq++%10)),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:fd.toString(),signal:ctl.signal});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){const m=j&&(j.message||j.msg);throw new Error(r.status===301||(j&&j.code===301)?'网易云登录已失效，请重新登录':(typeof m==='string'&&m?m:'请求失败 '+r.status))}
+  return j||{}
+ }catch(e){if(e.name==='AbortError')throw new Error('连接超时');if(e instanceof TypeError)throw new Error('无法连接网易云接口，请检查地址（需开启跨域）');throw e}
+ finally{clearTimeout(to)}
+}
+const neHttps=u=>String(u||'').replace(/^http:/i,'https:');
+const msNE=s=>{const al=s.al||s.album||{};let art=neHttps(al.picUrl||al.blurPicUrl||'');if(art&&art.indexOf('?')<0)art+='?param=400y400';
+ return{id:'ne'+s.id,nid:s.id,title:s.name||'未知歌曲',artist:(s.ar||s.artists||[]).map(a=>a.name).filter(Boolean).join(' / ')||'未知艺人',album:al.name||'',art,duration:Math.round((s.dt||s.duration||0)/1000),src:'ne',vip:s.fee===1||s.fee===4}};
+async function neFetchProfile(){
+ let r=await neApi('/login/status',{}),p=(r.data&&r.data.profile)||r.profile;
+ if(!p){r=await neApi('/user/account',{});p=r.profile}
+ if(!p||!p.userId)throw new Error('登录状态无效，请重新登录');
+ msM().ne=Object.assign({},neCfg(),{uid:p.userId,nick:p.nickname||''});save();return p
+}
+async function nePlaylistAll(id,cap){
+ cap=cap||600;const out=[],seen=new Set(),pg=100;
+ for(let o=0;out.length<cap;o+=pg){
+  const r=await neApi('/playlist/track/all',{id,limit:pg,offset:o}),arr=r.songs||[];
+  const fresh=arr.filter(x=>x.id&&!seen.has(x.id));fresh.forEach(x=>{seen.add(x.id);out.push(msNE(x))});
+  if(arr.length<pg||!fresh.length)break
+ }
+ return out
+}
+async function neSongUrl(id){
+ let d=null,err=null;
+ try{const r=await neApi('/song/url/v1',{id,level:'exhigh'},{timeout:12000});d=r.data&&r.data[0]}catch(e){err=e}
+ if(!d||!d.url){try{const r=await neApi('/song/url',{id},{timeout:12000});d=r.data&&r.data[0]}catch(e){err=err||e}}
+ if(!d||!d.url)throw err||new Error('这首歌暂时没有音源（可能是 VIP 或版权限制）');
+ if(d.freeTrialInfo)toast('VIP 歌曲，仅能试听片段');
+ return neHttps(d.url)
+}
+async function neLyric(id){const r=await neApi('/lyric',{id});return{lrc:(r.lrc&&r.lrc.lyric)||'',trans:(r.tlyric&&r.tlyric.lyric)||''}}
+/* 统一入口：按当前平台取歌单 / 歌单歌曲 */
+async function msPlaylistsOf(prov){
+ if(prov==='ne'){if(!neCfg().uid)await neFetchProfile();const r=await neApi('/user/playlist',{uid:neCfg().uid,limit:50});
+  return(r.playlist||[]).map(p=>({id:p.id,title:p.name,songnum:p.trackCount||0,cover:neHttps(p.coverImgUrl||'')}))}
+ return((await qqApi('playlists')).playlists||[])
+}
+async function msPlaylistPageOf(prov,id,n){
+ if(prov==='ne'){const r=await neApi('/playlist/track/all',{id,limit:n,offset:0});return(r.songs||[]).map(msNE)}
+ const r=await qqApi('playlist?id='+encodeURIComponent(id)+'&page=1&num='+n);return(r.songs||[]).map(msQQ)
+}
+const msPlaylistAll=(id,cap)=>msProv()==='ne'?nePlaylistAll(id,cap):qqPlaylistAll(id,cap);
+/* 切换平台 */
+function msSetProv(p){
+ const m=msM();if(msProv()===p)return;
+ m.discStore=m.discStore||{};m.discStore[msProv()]=m.disc||null;
+ m.prov=p;m.disc=m.discStore[p]||null;MS.discErr='';MS.sub=null;MS.results=[];MS.err='';MS.reset=1;save();msRender()
+}
+const msProvSetup=()=>msProv()==='ne'?msNESetup():msQQSetup();
+function msLoginPick(){
+ const cur=msProv(),tag=(p,on)=>(on?'（已登录）':'（未登录）')+(cur===p&&on?'  ✓ 使用中':'');
+ msSheetW([
+  {label:'登录 QQ 音乐'+tag('qq',qqOn()),run:()=>msLoginGo('qq')},
+  {label:'登录网易云音乐'+tag('ne',neOn()),run:()=>msLoginGo('ne')},
+  {label:'取消'}
+ ])
+}
+function msLoginGo(p){
+ const was=msProv()===p;msSetProv(p);
+ if(!provOn())msProvSetup();
+ else if(was)msProvSetup();
+ else{toast('现在使用'+msProvName(p));if(MS.tab===1&&MS.searching&&MS.q)msSearch(MS.q)}
+}
+function msProvGo(p){
+ if(msProv()!==p)msSetProv(p);
+ if(!provOn())msProvSetup();
+ else if(MS.tab===1&&MS.searching&&MS.q)msSearch(MS.q)
+}
+function msProvPick(){
+ const cur=msProv(),tag=(p,on)=>(cur===p?'  ✓':'')+(on?'':'（未连接）');
+ msSheetW([
+  {label:'QQ 音乐'+tag('qq',qqOn()),run:()=>msProvGo('qq')},
+  {label:'网易云音乐'+tag('ne',neOn()),run:()=>msProvGo('ne')},
+  {label:'取消'}
+ ])
+}
+const msProvSeg=()=>'';
+/* 网易云：连接设置 / 登录 */
+async function msNEBase(){
+ const r=await msAsk('网易云接口地址',[{label:'NeteaseCloudMusicApi 地址（http/https 开头）',value:neCfg().base||MS_NE_BASE}]);
+ if(!r)return false;const b=r[0].trim().replace(/\/+$/,'');
+ if(!/^https?:\/\//i.test(b)){toast('请输入 http(s):// 开头的地址');return false}
+ msM().ne=Object.assign({},neCfg(),{base:b});save();return true
+}
+const msNECnipItem=()=>({label:'海外部署加速 randomCNIP：'+(neCfg().cnip!==false?'开':'关')+'（点击切换）',run:()=>{const on=neCfg().cnip===false;msM().ne=Object.assign({},neCfg(),{cnip:on});save();toast('randomCNIP 已'+(on?'开启':'关闭'))}});
+function msNELoginMenu(){
+ msSheetW([
+  {label:'扫码登录网易云音乐',run:msNELogin},
+  {label:'粘贴 Cookie 登录',run:msNECookie},
+  msNECnipItem(),{label:'修改接口地址',run:async()=>{if(await msNEBase())msNELoginMenu()}},
+  {label:'取消'}
+ ])
+}
+async function msNESetup(){
+ if(!neCfg().base){if(!(await msNEBase()))return}
+ if(!neCfg().cookie){msNELoginMenu();return}
+ msSheetW([
+  {label:'测试连接',run:()=>msNETest(true)},
+  {label:'重新扫码登录',run:msNELogin},
+  {label:'粘贴 Cookie 登录',run:msNECookie},
+  msNECnipItem(),{label:'修改接口地址',run:async()=>{if(await msNEBase()){msM().disc=null;MS.discErr='';save();msNETest(true)}}},
+  {label:'退出网易云登录',danger:1,run:()=>{msM().ne=Object.assign({},neCfg(),{cookie:'',uid:'',nick:''});msM().disc=null;MS.discErr='';save();msRender();toast('已退出网易云登录')}},
+  {label:'取消'}
+ ])
+}
+async function msNETest(load){
+ try{const p=await neFetchProfile();toast('已连接网易云：'+(p.nickname||p.userId));if(load){MS.discErr='';msLoadDisc(true)}}
+ catch(e){toast(e.message)}
+}
+async function msNECookie(){
+ const r=await msAsk('粘贴网易云 Cookie',[{label:'Cookie（需包含 MUSIC_U，也可只粘 MUSIC_U 的值）',value:''}]);
+ if(!r)return;let ck=r[0].trim();if(!ck)return;
+ if(ck.indexOf('=')<0)ck='MUSIC_U='+ck;
+ const old=neCfg();msM().ne=Object.assign({},old,{cookie:ck,uid:''});
+ try{await neFetchProfile();msM().disc=null;MS.discErr='';save();toast('网易云音乐已连接');msLoadDisc(true)}
+ catch(e){msM().ne=old;save();toast(e.message)}
+}
+async function msNELogin(){
+ if(!neCfg().base&&!(await msNEBase()))return;
+ const ov=document.createElement('div');ov.className='ms-qr';
+ ov.innerHTML='<div class="box"><b>用网易云音乐 App 扫码</b><img alt=""><p>正在获取二维码…</p><button type="button">关闭</button></div>';
+ document.body.appendChild(ov);let alive=true;const close=()=>{alive=false;ov.remove()},tip=t=>{const p=ov.querySelector('p');if(p)p.textContent=t};
+ ov.querySelector('button').onclick=close;ov.onclick=e=>{if(e.target===ov)close()};
+ try{
+  const k=(await neApi('/login/qr/key',{},{noCookie:1})).data.unikey;
+  const q=await neApi('/login/qr/create',{key:k,qrimg:true},{noCookie:1});
+  ov.querySelector('img').src=q.data.qrimg;tip('扫码后在手机上点确认，约 3 分钟内有效');
+  for(let i=0;i<90&&alive;i++){
+   await msSleep(2000);if(!alive)return;
+   const s=await neApi('/login/qr/check',{key:k},{noCookie:1});
+   if(s.code===800){tip('二维码已失效，请关闭后重新获取');return}
+   if(s.code===802)tip('已扫码，请在手机上点确认');
+   if(s.code===803){
+    if(!s.cookie)throw new Error('登录成功但没有拿到 Cookie');
+    msM().ne=Object.assign({},neCfg(),{cookie:s.cookie,uid:''});
+    try{await neFetchProfile()}catch(e){}
+    msM().disc=null;MS.discErr='';save();toast('网易云音乐已连接');close();msLoadDisc(true);return
+   }
+  }
+  if(alive)tip('等待超时，请关闭后重新获取')
+ }catch(e){if(alive)tip(e.message||'登录失败')}
+}
 async function qqPlaylistAll(id,cap){
  cap=cap||600;const out=[],seen=new Set();
  for(let p=1;out.length<cap;p++){
@@ -9026,23 +9188,26 @@ async function qqPlaylistAll(id,cap){
  return out
 }
 async function msLoadDisc(force){
- const m=msM();if(MS.discLoading||!qqOn())return;
+ const m=msM();if(MS.discLoading||!provOn())return;
+ const prov=msProv();
  if(!force&&m.disc&&m.disc.pls&&Date.now()-m.disc.ts<216e5)return;
- MS.discLoading=1;MS.discErr='';
+ MS.discLoading=1;MS.discErr='';let res=null,err='';
  try{
-  const pls=((await qqApi('playlists')).playlists||[]).filter(p=>p.id&&(+p.songnum||0)>0);
+  const pls=(await msPlaylistsOf(prov)).filter(p=>p.id&&(+p.songnum||0)>0);
   if(!pls.length)throw new Error('账号里没有歌单');
-  const top=pls.slice(0,6),rs=await Promise.allSettled(top.map(p=>qqApi('playlist?id='+encodeURIComponent(p.id)+'&page=1&num=20')));
-  const list=top.map((p,i)=>({id:p.id,title:p.title,songnum:p.songnum,cover:p.cover,songs:rs[i].status==='fulfilled'?(rs[i].value.songs||[]).map(msQQ):[]}));
-  m.disc={ts:Date.now(),pls:list,allPls:pls.map(p=>({id:p.id,title:p.title,songnum:p.songnum,cover:p.cover})),songs:(list[0]?list[0].songs:[]).slice(0,12)};
-  save()
- }catch(e){MS.discErr=e.message||'加载失败'}
- MS.discLoading=0;msRender()
+  const top=pls.slice(0,6),rs=await Promise.allSettled(top.map(p=>msPlaylistPageOf(prov,p.id,20)));
+  const list=top.map((p,i)=>({id:p.id,title:p.title,songnum:p.songnum,cover:p.cover,songs:rs[i].status==='fulfilled'?rs[i].value:[]}));
+  res={ts:Date.now(),pls:list,allPls:pls.map(p=>({id:p.id,title:p.title,songnum:p.songnum,cover:p.cover})),songs:(list[0]?list[0].songs:[]).slice(0,12)}
+ }catch(e){err=e.message||'加载失败'}
+ MS.discLoading=0;
+ if(msProv()!==prov){msRender();return}   // 加载期间切换了平台，丢弃结果
+ if(res){m.disc=res;save()}else MS.discErr=err;
+ msRender()
 }
-function msDiscEnsure(){const d=msM().disc;if(!qqOn()||MS.discLoading||MS.discErr)return;if(d&&d.pls&&Date.now()-d.ts<216e5)return;msLoadDisc()}
+function msDiscEnsure(){const d=msM().disc;if(!provOn()||MS.discLoading||MS.discErr)return;if(d&&d.pls&&Date.now()-d.ts<216e5)return;msLoadDisc()}
 function msBrowse(){
  const d=msM().disc,chr=rpSvg('chr');
- if(!qqOn())return`<div class="ms-e">连接 QQ 音乐后，这里会显示你的歌单和最近喜欢的歌<br><button class="ms-retry" data-ms-qqset>去连接</button></div>`;
+ if(!provOn())return`<div class="ms-e">登录 QQ 音乐或网易云音乐后，这里会显示你的歌单和最近喜欢的歌<br><button class="ms-retry" data-ms-login>选择音乐账号登录</button></div>`;
  if(!d||!d.pls||!d.pls.length){
   if(MS.discErr)return`<div class="ms-e">${esc(MS.discErr)}<br><button class="ms-retry" data-ms-retry>重试</button> <button class="ms-retry alt" data-ms-qqset>连接设置</button></div>`;
   return msSkel()
@@ -9050,7 +9215,7 @@ function msBrowse(){
  const STY=['dots','photo','sun','dots','photo','sun'];
  const feats=d.pls.filter(p=>p.songs.length).slice(0,5).map((p,i)=>{
   const art=(p.songs.find(t=>t.art)||{}).art||'';
-  return`<div class="mf" data-ms-pl="${esc(p.id)}"><small>你的歌单</small><b>${esc(p.title)}</b><span>QQ 音乐 · ${fcxN(p.songnum)} 首</span><div class="mf-art ${STY[i]}"${STY[i]==='photo'&&art?` style="--pic:url('${esc(art)}')"`:''}><h4>${esc(p.title)}</h4><p>点一下，从第一首开始播放</p></div></div>`
+  return`<div class="mf" data-ms-pl="${esc(p.id)}"><small>你的歌单</small><b>${esc(p.title)}</b><span>${msProvName()} · ${fcxN(p.songnum)} 首</span><div class="mf-art ${STY[i]}"${STY[i]==='photo'&&art?` style="--pic:url('${esc(art)}')"`:''}><h4>${esc(p.title)}</h4><p>点一下，从第一首开始播放</p></div></div>`
  }).join('');
  const songs=d.songs||[],cols=[];for(let i=0;i<songs.length;i+=4)cols.push(songs.slice(i,i+4));
  const nrow=(t,i)=>`<div class="ms-nr" data-ms-play="n:${i}">${msArt(t,'r')}<div class="mi"><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></div><button class="ms-dots" data-ms-menu="n:${i}" aria-label="更多">${rpSvg('dots')}</button></div>`;
@@ -9059,15 +9224,15 @@ function msBrowse(){
  return`<div class="ms-row ms-hs ms-snap ms-feats">${feats}</div>`
   +(cols.length?`<div class="ms-h">${esc(d.pls[0].title)}${chr}</div><div class="ms-row ms-hs ms-snap">${cols.map((c,ci)=>`<div class="ms-col">${c.map((t,j)=>nrow(t,ci*4+j)).join('')}</div>`).join('')}</div>`:'')
   +(tiles?`<div class="ms-h">你的歌单${chr}</div><div class="ms-row ms-hs">${tiles}</div>`:'')
-  +`<p class="ms-note">歌曲来自你的 QQ 音乐账号${d.ts?' · 更新于 '+fcxAgo(d.ts)+'前':''}</p>`
+  +`<p class="ms-note">歌曲来自你的${msProvName()}账号${d.ts?' · 更新于 '+fcxAgo(d.ts)+'前':''}</p>`
 }
 async function msPlayPlaylist(id){
  toast('正在加载歌单…');
- try{const l=await qqPlaylistAll(id,300);if(!l.length)throw new Error('歌单是空的');msPlay(l,0)}catch(e){toast(e.message||'歌单加载失败')}
+ try{const l=await msPlaylistAll(id,300);if(!l.length)throw new Error('歌单是空的');msPlay(l,0)}catch(e){toast(e.message||'歌单加载失败')}
 }
 function msRadio(){
  const m=msM(),d=m.disc||{},seen=new Set();
- const pool=[...m.recent,...m.lib,...(d.songs||[]),...(d.pls||[]).flatMap(p=>p.songs||[])].filter(t=>{if(seen.has(t.id))return false;seen.add(t.id);return t.src==='qq'||t.url||t.src==='file'||t.src==='url'});
+ const pool=[...m.recent,...m.lib,...(d.songs||[]),...(d.pls||[]).flatMap(p=>p.songs||[])].filter(t=>{if(seen.has(t.id))return false;seen.add(t.id);return msOnline(t)||t.url||t.src==='file'||t.src==='url'});
  if(!pool.length)return toast('还没有可播放的歌曲，先去新发现看看');
  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
  msPlay(pool,0)
@@ -9141,7 +9306,7 @@ function msQQPlHTML(){
 async function msOpenQQPl(id){
  const p=((msM().disc||{}).allPls||[]).find(x=>String(x.id)===String(id));
  MS.sub={type:'qqpl',title:p?p.title:'歌单',key:id};MS.qqSongs=[];MS.qqLoading=1;MS.reset=1;msRender();
- try{MS.qqSongs=await qqPlaylistAll(id,1000)}catch(e){toast(e.message)}
+ try{MS.qqSongs=await msPlaylistAll(id,1000)}catch(e){toast(e.message)}
  MS.qqLoading=0;if(MS.sub&&MS.sub.type==='qqpl')msRender()
 }
 function msQQImportAll(){
@@ -9154,7 +9319,10 @@ async function msSearch(q){
  if(!q){MS.results=[];MS.err='';MS.loading=0;msResultsDraw();return}
  MS.loading=1;MS.err='';msResultsDraw();
  try{
-  if(qqOn()){const j=await qqApi('search?q='+encodeURIComponent(q)+'&num=25');if(my!==MS.sid)return;MS.results=(j.songs||[]).map(msQQ)}
+  if(provOn()){
+   if(msProv()==='ne'){const j=await neApi('/cloudsearch',{keywords:q,limit:25});if(my!==MS.sid)return;MS.results=((j.result&&j.result.songs)||[]).map(msNE)}
+   else{const j=await qqApi('search?q='+encodeURIComponent(q)+'&num=25');if(my!==MS.sid)return;MS.results=(j.songs||[]).map(msQQ)}
+  }
   else{const r=await fetch('https://itunes.apple.com/search?term='+encodeURIComponent(q)+'&media=music&entity=song&limit=25&country=cn');if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(my!==MS.sid)return;
    MS.results=(j.results||[]).filter(x=>x.trackName).map(x=>({id:'it'+x.trackId,title:x.trackName,artist:x.artistName||'',album:x.collectionName||'',art:(x.artworkUrl100||'').replace('100x100','400x400'),url:x.previewUrl||'',src:'itunes'}))}
  }catch(e){if(my!==MS.sid)return;MS.err='搜索失败：'+e.message}
@@ -9164,8 +9332,8 @@ function msLibrary(){
  const lib=msM().lib;
  if(MS.sub){
   const s=MS.sub;let items=lib;
-  if(s.type==='qq')return msQQListHTML();if(s.type==='qqpl')return msQQPlHTML();if(s.type==='imported')items=lib.filter(t=>t.src!=='itunes'&&t.src!=='qq');
-  if(s.type==='fav')items=lib.filter(t=>t.src==='itunes'||t.src==='qq');
+  if(s.type==='qq')return msQQListHTML();if(s.type==='qqpl')return msQQPlHTML();if(s.type==='imported')items=lib.filter(t=>t.src!=='itunes'&&!msOnline(t));
+  if(s.type==='fav')items=lib.filter(t=>t.src==='itunes'||msOnline(t));
   if((s.type==='artist'||s.type==='album')&&s.key==null){
    const k=s.type==='artist'?'artist':'album',g={};lib.forEach(t=>{const n=t[k]||'未知';(g[n]=g[n]||[]).push(t)});
    return `<div class="ms-ls">${Object.keys(g).map(n=>`<div class="ms-r" data-ms-grp="${esc(n)}"><div class="mi"><b>${esc(n)}</b><small>${g[n].length} 首歌曲</small></div><span class="ms-ch">${rpSvg('chr')}</span></div>`).join('')||'<div class="ms-e">资料库是空的</div>'}</div>`}
@@ -9173,7 +9341,7 @@ function msLibrary(){
   MS.subList=items;
   return (items.length?msPlayBar():'')+`<div class="ms-ls">${items.map((t,i)=>msRow(t,'g',i)).join('')||'<div class="ms-e">这里还没有歌曲<br>点右上角的加号导入文件或链接</div>'}</div>`;
  }
- const L=[['pl2','全部歌曲','songs'],['mic','艺人','artist'],['al','专辑','album'],['star','已收藏','fav'],['dl','已导入','imported']].concat(qqOn()?[['pl2','QQ 音乐歌单','qq']]:[]);
+ const L=[['pl2','全部歌曲','songs'],['mic','艺人','artist'],['al','专辑','album'],['star','已收藏','fav'],['dl','已导入','imported']].concat(provOn()?[['pl2',msProvName()+'歌单','qq']]:[]);
  return `<div class="ms-ls" style="margin-top:14px">${L.map(r=>`<div class="ms-lr" data-ms-sub="${r[2]}" data-ttl="${r[1]}"><i>${rpSvg(r[0])}</i><div class="lb"><b>${r[1]}</b><span class="ms-ch">${rpSvg('chr')}</span></div></div>`).join('')}</div>`+(lib.length?'':'<p class="ms-note">资料库显示你导入的音乐和收藏的歌曲。点右上角的三个点，可以从文件或链接导入。</p>');
 }
 function msMini(){const t=MS.cur;if(!t)return'';
@@ -9191,14 +9359,24 @@ function msNP(){
 function msRender(){
  const root=$('#ms-root'),v=$('#v-music');if(!root||!v||!v.classList.contains('on'))return;
  const old=root.querySelector('.ms-sc'),y=(old&&!MS.reset)?old.scrollTop:0,keepHs=!MS.reset;
- const hs=[...root.querySelectorAll('.ms-hs')].map(e=>e.scrollLeft);MS.reset=0;
+ const hs=[...root.querySelectorAll('.ms-hs')].map(e=>e.scrollLeft);const rst=MS.reset;MS.reset=0;
  const srch=MS.tab===1&&MS.searching;let top;
  if(srch)top='';
  else if(MS.tab===3&&MS.sub)top=`<div class="ms-top"><button class="ms-c" data-ms-subback aria-label="返回">${rpSvg('bk')}</button><h1 class="sub">${esc(MS.sub.title)}</h1>${msAvs()}</div>`;
  else top=`<div class="ms-top"><h1 data-back>${['主页','新发现','广播','资料库'][MS.tab]}</h1>${MS.tab===3?`<div class="ms-pill"><button type="button" class="ms-deco" tabindex="-1" aria-hidden="true">${rpSvg('lpa')}</button><button data-ms-act="more" aria-label="更多">${rpSvg('dots')}</button></div>`:''}${msAvs()}</div>`;
  const body=[msHome,srch?msDiscover:msBrowse,msHome,msLibrary][MS.tab]();
  const T=[['hm','首页'],['gd','新发现'],['rd','广播'],['lb','资料库']];
- root.innerHTML=`${top}<div class="ms-sc${srch?' srch':''}">${body}</div>${msMini()}<div class="ms-tabs"><div class="ms-nav">${T.map((t,i)=>i===2?'':`<button data-ms-tab="${i}"${i===MS.tab&&!srch?' class="on"':''}>${rpSvg(t[0],(t[0]==='hm'&&i===MS.tab&&!srch)||t[0]==='gd')}${t[1]}</button>`).join('')}</div><button class="ms-se${srch?' on':''}" data-ms-tab="1" data-ms-focus aria-label="搜索">${rpSvg('se')}</button></div>${MS.detail?msNP():''}`;
+ const nh=`${top}<div class="ms-sc${srch?' srch':''}">${body}</div>${msMini()}<div class="ms-tabs"><div class="ms-nav">${T.map((t,i)=>i===2?'':`<button data-ms-tab="${i}"${i===MS.tab&&!srch?' class="on"':''}>${rpSvg(t[0],(t[0]==='hm'&&i===MS.tab&&!srch)||t[0]==='gd')}${t[1]}</button>`).join('')}</div><button class="ms-se${srch?' on':''}" data-ms-tab="1" data-ms-focus aria-label="搜索">${rpSvg('se')}</button></div>${MS.detail?msNP():''}`;
+ /* 只替换真正变化的区块，列表封面等没变的部分不动，避免整页重建造成的闪烁 */
+ {const tmp=document.createElement('div');tmp.innerHTML=nh;
+  const nb=[...tmp.children],old=new Map([...root.children].map(e=>[e.className,e]));
+  if(!rst&&old.size&&old.size===root.children.length&&nb.every(n=>n.className)){
+   let prev=null;
+   nb.forEach(n=>{const o=old.get(n.className);
+    if(o){let cur=o;if(o.outerHTML!==n.outerHTML){o.replaceWith(n);cur=n}old.delete(n.className);prev=cur}
+    else{if(prev)prev.after(n);else root.prepend(n);prev=n}});
+   old.forEach(o=>o.remove())
+  }else root.innerHTML=nh}
  const sc=root.querySelector('.ms-sc');if(sc)sc.scrollTop=y;
  if(keepHs)root.querySelectorAll('.ms-hs').forEach((e,i)=>{if(hs[i])e.scrollLeft=hs[i]});
  msProgress();
@@ -9218,7 +9396,15 @@ async function msPlay(list,i){
    if(MS.cur!==t)return;
    MS.alt={id:t.id,proxy:qqBase()+r.url,tried:!r.direct};url=r.direct||MS.alt.proxy;msLoadLyric(t)
   }
- }catch(e){MS.unlocking=false;toast(e.message);return}
+  else if(t.src==='ne'){
+   MS.unlocked=1;MS.unlocking=true;unlocked=true;MSA.src=MS_SILENT;MSA.play().catch(()=>{}); // 每次切歌都先停掉旧歌（同时保住 iOS 的播放权限）
+   MS.playing=true;msRender();
+   const slow=setTimeout(()=>{if(MS.cur===t)toast('歌曲加载中…')},1800);
+   let u;try{u=await neSongUrl(t.nid)}finally{clearTimeout(slow)}
+   if(MS.cur!==t)return;
+   url=u;msLoadLyric(t)
+  }
+ }catch(e){if(MS.cur!==t)return;MS.unlocking=false;toast(e.message);return}
  MS.unlocking=false;
  if(!url)return toast('这首歌没有可播放的音源');
  MSA.src=url;
@@ -9239,7 +9425,7 @@ function msParseLrc(t){
 }
 async function msLoadLyric(t){
  try{
-  const r=await qqApi('lyric?mid='+encodeURIComponent(t.mid));if(MS.cur!==t)return;
+  const r=t.src==='ne'?await neLyric(t.nid):await qqApi('lyric?mid='+encodeURIComponent(t.mid));if(MS.cur!==t)return;
   const Ls=msParseLrc(r.lrc).filter(x=>x.text),Ts=msParseLrc(r.trans).filter(x=>x.text);
   Ls.forEach(x=>{const m=Ts.find(y=>Math.abs(y.t-x.t)<.6);if(m&&m.text!==x.text)x.tr=m.text});
   MS.lyr={id:t.id,lines:Ls};MS.lyk='';msLyricTick()
@@ -9250,7 +9436,7 @@ function msLyricIdx(){
  const c=MSA.currentTime||0;let i=-1;for(let k=0;k<Ls.length;k++){if(Ls[k].t<=c+.25)i=k;else break}return i
 }
 function msLyricHTML(){
- const t=MS.cur;if(!t||t.src!=='qq')return'';
+ const t=MS.cur;if(!t||!msOnline(t))return'';
  if(!MS.lyr||MS.lyr.id!==t.id)return'<div class="ms-lyr" id="ms-lyr"><p class="cur">歌词加载中…</p></div>';
  const Ls=MS.lyr.lines;if(!Ls.length)return'<div class="ms-lyr" id="ms-lyr"><p class="cur">暂无歌词</p></div>';
  const i=msLyricIdx(),g=k=>(Ls[k]?esc(Ls[k].text):'');
@@ -9265,7 +9451,7 @@ function msLyricTick(){
 function msSnapshot(){
  const t=MS.cur;if(!t)return null;
  const o={title:t.title,artist:t.artist,positionSeconds:Math.floor(MSA.currentTime||0),playing:!!MS.playing};
- if(t.src==='qq'){
+ if(msOnline(t)){
   const Ls=MS.lyr&&MS.lyr.id===t.id?MS.lyr.lines:null;
   if(Ls&&Ls.length){const i=msLyricIdx();o.previousLine=i>0?Ls[i-1].text:'';o.currentLine=i>=0?Ls[i].text:'';o.nextLine=Ls[i+1]?Ls[i+1].text:''}
   else o.lyricsAvailable=false
@@ -9301,7 +9487,7 @@ function msEdit(t){
 }
 function msTrackMenu(key){
  const[k,i]=key.split(':'),t=msList(k)[+i];if(!t)return;const inl=msM().lib.some(x=>x.id===t.id),items=[{label:'播放',run:()=>msPlay(msList(k),+i)},{label:inl?'从资料库移除':'添加到资料库',run:()=>{msToggleLib(t);msRender()}}];
- if(inl&&t.src!=='itunes'&&t.src!=='qq')items.push({label:'编辑信息',run:()=>msEdit(t)});
+ if(inl&&t.src!=='itunes'&&!msOnline(t))items.push({label:'编辑信息',run:()=>msEdit(t)});
  items.push({label:'分享到聊天',run:()=>msShare(t)});
   items.push({label:'取消'});msSheet(items);
 }
@@ -9357,9 +9543,9 @@ async function msLinkImport(){
   msM().lib.unshift({id:'u'+uid(),title:r2[0].trim()||'未命名',artist:r2[1].trim()||'未知艺人',album:'',art:'',src:'url',url:u});save();toast('已导入');MS.tab=3;MS.sub=null;msRender();
 }
 const msImport=()=>msSheetW([{label:'从文件导入',run:msFilePick},{label:'从链接导入',run:msLinkImport},{label:'取消'}]);
-const msLibMore=()=>msSheetW([{label:'QQ 音乐连接',run:msQQSetup},{label:'从文件导入',run:msFilePick},{label:'从链接导入',run:msLinkImport},{label:'清空资料库',danger:1,run:async()=>{if(!(await msConfirm('清空资料库？','导入的文件也会一起删除。')))return;msM().lib.forEach(o=>{if(o.src==='file')msDel(o.fileKey).catch(()=>{})});msM().lib=[];save();MS.sub=null;msRender()}},{label:'取消'}]);
-MSA.addEventListener('play',()=>{MS.playing=true;msRender()});
-MSA.addEventListener('pause',()=>{MS.playing=false;msRender()});
+const msLibMore=()=>msSheetW([{label:'登录音乐账号（当前：'+msProvName()+'）',run:msLoginPick},{label:msProvName()+' 连接设置',run:msProvSetup},{label:'从文件导入',run:msFilePick},{label:'从链接导入',run:msLinkImport},{label:'清空资料库',danger:1,run:async()=>{if(!(await msConfirm('清空资料库？','导入的文件也会一起删除。')))return;msM().lib.forEach(o=>{if(o.src==='file')msDel(o.fileKey).catch(()=>{})});msM().lib=[];save();MS.sub=null;msRender()}},{label:'取消'}]);
+MSA.addEventListener('play',()=>{MS.playing=true;if(!MS.unlocking)msRender()});
+MSA.addEventListener('pause',()=>{if(MS.unlocking)return;MS.playing=false;msRender()});
 MSA.addEventListener('ended',()=>{if(MS.unlocking)return;msNext(1,true)});
 MSA.addEventListener('error',async()=>{
  if(!MSA.src||MS.unlocking||MSA.src===MS_SILENT)return;
@@ -9389,7 +9575,7 @@ $('#v-music').addEventListener('click',e=>{
  if(x=q('[data-ms-album]')){msPlayAlbum(x.dataset.msAlbum);return}
  if(q('[data-ms-retry]')){MS.discErr='';msLoadDisc(true);msRender();return}
  if(q('[data-ms-searchcancel]')){MS.searching=false;MS.reset=1;msRender();return}
- if(x=q('[data-ms-artist]')){const a=x.dataset.msArtist,l=[...msM().recent,...msM().lib].filter(t=>t.artist===a&&(t.url||t.src==='qq'||t.src==='file'||t.src==='url'));if(l.length){const s=new Set();msPlay(l.filter(t=>{if(s.has(t.id))return false;s.add(t.id);return true}),0)}else{MS.tab=1;MS.searching=true;MS.q=a;MS.reset=1;msRender();msSearch(a)}return}
+ if(x=q('[data-ms-artist]')){const a=x.dataset.msArtist,l=[...msM().recent,...msM().lib].filter(t=>t.artist===a&&(t.url||msOnline(t)||t.src==='file'||t.src==='url'));if(l.length){const s=new Set();msPlay(l.filter(t=>{if(s.has(t.id))return false;s.add(t.id);return true}),0)}else{MS.tab=1;MS.searching=true;MS.q=a;MS.reset=1;msRender();msSearch(a)}return}
  if(q('[data-ms-toggle]')){e.stopPropagation();if(MSA.paused)MSA.play().catch(()=>{});else MSA.pause();return}
  if(q('[data-ms-mode]')){e.stopPropagation();const m=msM(),o=['list','one','shuffle'];m.mode=o[(o.indexOf(m.mode||'list')+1)%3];save();toast(MS_MODES[m.mode][0]);msRender();return}
  if(q('[data-ms-next]')){e.stopPropagation();msNext(1);return}
@@ -9403,13 +9589,14 @@ $('#v-music').addEventListener('click',e=>{
  if(q('[data-ms-playall]')){const l=MS.subList||[];if(l.length)msPlay(l,0);return}
  if(q('[data-ms-shuffle]')){const l=(MS.subList||[]).slice();for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}if(l.length)msPlay(l,0);return}
  if(x=q('[data-ms-pl]')){msPlayPlaylist(x.dataset.msPl);return}
- if(q('[data-ms-qqset]')){msQQSetup();return}
+ if(q('[data-ms-login]')){msLoginPick();return}
+ if(q('[data-ms-qqset]')){msProvSetup();return}
  if(x=q('[data-ms-qqpl]')){msOpenQQPl(x.dataset.msQqpl);return}
  if(q('[data-ms-qqimport]')){msQQImportAll();return}
  if(q('[data-ms-qqplay]')){if((MS.qqSongs||[]).length)msPlay(MS.qqSongs,0);return}
  if(x=q('[data-ms-sub]')){MS.sub={type:x.dataset.msSub,title:x.dataset.ttl,key:null};MS.reset=1;msRender();return}
  if(x=q('[data-ms-grp]')){MS.sub.key=x.dataset.msGrp;MS.sub.title=x.dataset.msGrp;MS.reset=1;msRender();return}
- if(q('[data-ms-subback]')){if(MS.sub&&MS.sub.type==='qqpl'){MS.sub={type:'qq',title:'QQ 音乐歌单',key:null};MS.reset=1;msRender();return}if(MS.sub&&MS.sub.key!=null){MS.sub.key=null;MS.sub.title=MS.sub.type==='artist'?'艺人':'专辑'}else MS.sub=null;MS.reset=1;msRender();return}
+ if(q('[data-ms-subback]')){if(MS.sub&&MS.sub.type==='qqpl'){MS.sub={type:'qq',title:msProvName()+'歌单',key:null};MS.reset=1;msRender();return}if(MS.sub&&MS.sub.key!=null){MS.sub.key=null;MS.sub.title=MS.sub.type==='artist'?'艺人':'专辑'}else MS.sub=null;MS.reset=1;msRender();return}
  if(x=q('[data-ms-act]')){if(x.dataset.msAct==='import')msImport();else msLibMore();return}
  if(q('[data-ms-share]')){msShare(MS.cur);return}
  if(q('[data-ms-fav]')){msToggleLib(MS.cur);msRender();return}
